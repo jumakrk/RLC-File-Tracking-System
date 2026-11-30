@@ -47,12 +47,37 @@
     if (t) return t;
     return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => {
     const next = currentTheme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
+    const apply = () => {
+      document.documentElement.setAttribute('data-theme', next);
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => (m.content = next === 'dark' ? '#0D1D1F' : '#F3F5F8'));
+    };
     try { localStorage.setItem('rlcft-theme', next); } catch (e) {}
-    if (BASE !== undefined && meta('csrf')) post(BASE + '/profile/theme', { theme: next });
+    if (meta('csrf')) post(BASE + '/profile/theme', { theme: next });
+    // Circular reveal from the toggle button, where the browser supports view transitions.
+    if (!document.startViewTransition || reduceMotion) return apply();
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const root = document.documentElement;
+    root.style.setProperty('--vt-x', x + 'px');
+    root.style.setProperty('--vt-y', y + 'px');
+    root.style.setProperty('--vt-r', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
+    root.classList.add('theme-vt');
+    document.startViewTransition(apply).finished.finally(() => root.classList.remove('theme-vt'));
   }));
+
+  /* ---------- Button ripple ---------- */
+  if (!reduceMotion) document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.btn');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height);
+    const dot = document.createElement('span');
+    dot.className = 'ripple';
+    dot.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+    b.appendChild(dot);
+    setTimeout(() => dot.remove(), 650);
+  });
 
   /* ---------- Sidebar (mobile) ---------- */
   $$('[data-open-sidebar]').forEach((b) => b.addEventListener('click', () => document.body.classList.add('nav-open')));
@@ -79,7 +104,11 @@
       if (!d.ok) return;
       const dot = $('.dot', notifBox);
       dot.hidden = !d.unread;
-      if (lastUnread !== null && d.unread > lastUnread && d.items[0]) toast(d.items[0].title);
+      if (lastUnread !== null && d.unread > lastUnread && d.items[0]) {
+        toast(d.items[0].title);
+        const bell = $('[data-dropdown]', notifBox);
+        bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring');
+      }
       lastUnread = d.unread;
       if (render) {
         const list = $('.notif-list', notifBox);
@@ -129,7 +158,13 @@
     const f = e.target;
     if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; }
     const busy = e.submitter && e.submitter.dataset.busy;
-    if (busy) { e.submitter.classList.add('is-busy'); e.submitter.lastChild.textContent = busy; }
+    if (busy) {
+      const btn = e.submitter;
+      btn.classList.add('is-busy');
+      const text = [...btn.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (text) text.textContent = busy + ' ';
+      btn.querySelectorAll('.ic').forEach((i) => (i.style.display = 'none'));
+    }
   });
 
   /* ---------- Dialogs ---------- */
@@ -171,6 +206,23 @@
   window.addEventListener('load', () => {
     if (!window.QRCode) return;
     $$('.qr[data-qr]').forEach((el) => new QRCode(el, { text: el.dataset.qr, width: 240, height: 240, colorDark: '#0A1628', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }));
+  });
+
+  /* ---------- Password strength hint ---------- */
+  $$('[data-pw-input]').forEach((i) => {
+    const bar = $('[data-pw-bar]'), hint = $('[data-pw-hint]');
+    i.addEventListener('input', () => {
+      const v = i.value;
+      let s = 0;
+      if (v.length >= 10) s++;
+      if (v.length >= 14) s++;
+      if (/[a-z]/i.test(v) && /\d/.test(v)) s++;
+      if (/[^A-Za-z0-9]/.test(v)) s++;
+      const ok = v.length >= 10 && /[a-z]/i.test(v) && /\d/.test(v);
+      bar.style.width = (s / 4 * 100) + '%';
+      bar.style.background = !ok ? 'var(--red)' : s >= 3 ? 'var(--green)' : 'var(--amber)';
+      hint.textContent = !ok ? 'At least 10 characters, with letters and numbers.' : s >= 3 ? 'Strong password.' : 'Good. Longer is stronger.';
+    });
   });
 
   /* ---------- Password eye, copy ---------- */
@@ -239,7 +291,7 @@
           const w = f.where;
           html += `<a class="palette-item" href="${esc(f.url)}">
             <span class="pi-main"><span class="file-no">${hl(f.label, q)}</span><span class="pi-title">${hl(f.title, q)}${f.client ? ' · ' + hl(f.client, q) : ''}</span></span>
-            <span class="pi-where"><strong>${w.kind === 'person' ? ICON.user : ICON.pin}${esc(w.text)}</strong><small>${w.overdue ? '<b class="text-orange">Overdue</b> · ' : ''}${esc(w.sub || '')}</small></span>
+            <span class="pi-where"><strong class="${w.kind === 'missing' ? 'text-red' : ''}">${w.kind === 'person' ? ICON.user : w.kind === 'missing' ? ICON.alert : ICON.pin}${esc(w.text)}</strong><small>${w.overdue ? '<b class="text-orange">Overdue</b> · ' : ''}${esc(w.sub || '')}</small></span>
           </a>`;
         });
       }

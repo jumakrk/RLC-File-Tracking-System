@@ -11,16 +11,19 @@ $people = [
     ['Admin Demo', 'admin@example.test', 'admin', 'Administration', '5th Floor, Room 2', '101'],
     ['Registrar Demo', 'registrar@example.test', 'registrar', 'Registry', '5th Floor, Registry', '110'],
     ['Secretary Demo', 'secretary@example.test', 'secretary', 'Litigation', '5th Floor, Room 6', '120'],
-    ['Advocate One', 'advocate1@example.test', 'user', 'Litigation', '5th Floor, Room 7', '130'],
-    ['Advocate Two', 'advocate2@example.test', 'user', 'Conveyancing', '5th Floor, Room 9', '131'],
-    ['Advocate Three', 'advocate3@example.test', 'user', 'Corporate', '5th Floor, Room 11', '132'],
+    ['Advocate One', 'advocate1@example.test', 'advocate', 'Litigation', '5th Floor, Room 7', '130'],
+    ['Advocate Two', 'advocate2@example.test', 'advocate', 'Conveyancing', '5th Floor, Room 9', '131'],
+    ['Advocate Three', 'advocate3@example.test', 'advocate', 'Corporate', '5th Floor, Room 11', '132'],
+    ['Holding Over Demo', 'holdingover@example.test', 'holding_over', 'Litigation', '5th Floor, Room 12', '133'],
+    ['Pupil Demo', 'pupil@example.test', 'pupil', 'Litigation', '5th Floor, Pupils room', '140'],
+    ['Read Only Demo', 'readonly@example.test', 'read_only', 'Finance', '4th Floor, Accounts', '150'],
 ];
 $ids = [];
 foreach ($people as [$n, $e, $role, $dept, $desk, $ext]) {
     $rid = (int) val('SELECT id FROM roles WHERE slug = ?', [$role]);
     $id = (int) val('SELECT id FROM users WHERE email = ?', [$e]);
-    if (!$id) $id = insert('users', ['name' => $n, 'email' => $e, 'role_id' => $rid, 'password_hash' => $pw, 'department' => $dept, 'desk_location' => $desk, 'extension' => $ext]);
-    $ids[$role === 'user' ? $n : $role] = $id;
+    if (!$id) $id = insert('users', ['name' => $n, 'email' => $e, 'role_id' => $rid, 'password_hash' => $pw, 'department' => $dept, 'desk_location' => $desk, 'extension' => $ext, 'email_verified_at' => date('Y-m-d H:i:s')]);
+    $ids[$role === 'advocate' ? $n : $role] = $id;
 }
 
 $clients = ['Alpha Holdings Limited', 'Beta Manufacturing Limited', 'Gamma Bank PLC', 'Delta Hotels Limited', 'Epsilon Estate (Deceased)', 'Zeta Insurance Company', 'Eta Developers Limited', 'Theta Tech Limited'];

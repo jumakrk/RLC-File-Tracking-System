@@ -9,6 +9,25 @@ return [
     'timezone'  => 'Africa/Nairobi',
     'debug'     => false,
 
+    // Always Super Admin; cannot be demoted or deactivated from inside the app.
+    // Each person activates their account at /setup with a link sent to this address.
+    'super_admins' => [
+        // 'name@rlcadvocates.co.ke',
+    ],
+
+    // Outgoing email. 'graph' = Microsoft 365 via Microsoft Graph (see README, "Email").
+    // 'log' = save emails to storage/mail/ instead of sending (local testing).
+    'mail' => [
+        'driver'    => 'log',
+        'from'      => 'files@rlcadvocates.co.ke',
+        'from_name' => 'RLC File Tracker',
+        'graph'     => [
+            'tenant_id'     => '',
+            'client_id'     => '',
+            'client_secret' => '',   // expires; note the date and renew before it lapses
+        ],
+    ],
+
     'db' => [
         'host' => 'localhost',
         'port' => 3306,

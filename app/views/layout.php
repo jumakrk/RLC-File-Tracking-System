@@ -6,6 +6,7 @@ $nav = [
     ['Workspace', [
         ['', 'home', 'Dashboard', 'dashboard.view'],
         ['files', 'folder', 'All files', 'files.view'],
+        ['files?where=missing', 'alert', 'Missing files', 'files.view'],
         ['my-files', 'user', 'My files', 'auth'],
         ['requests', 'inbox', 'Requests', 'requests.create'],
         ['scan', 'scan', 'Scan', 'custody.scan'],
@@ -23,7 +24,14 @@ $nav = [
     ]],
 ];
 $allowed = fn ($perm) => $perm === 'auth' || ($perm === 'super_admin' ? is_super_admin() : can($perm));
-$active = fn ($href) => $href === '' ? $path === '' : ($path === $href || str_starts_with($path, $href . '/'));
+$where = (string) ($_GET['where'] ?? '');
+$active = function ($href) use ($path, $where) {
+    if ($href === '') return $path === '';
+    if (str_contains($href, '?where=missing')) return $path === 'files' && $where === 'missing';
+    if ($href === 'files' && $where === 'missing') return false;
+    return $path === $href || str_starts_with($path, $href . '/');
+};
+$missingCount = (int) val('SELECT COUNT(*) FROM files WHERE missing_since IS NOT NULL');
 $pending = (int) val("SELECT COUNT(*) FROM file_requests r JOIN files f ON f.id = r.file_id WHERE r.status = 'pending' AND f.current_holder_id = ?", [$me['id']]);
 $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [$me['id']]);
 ?><!doctype html>
@@ -33,7 +41,7 @@ $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf" content="<?= e(csrf_token()) ?>">
 <meta name="base" content="<?= e(url('')) ?>">
-<meta name="theme-color" content="#0D1D1F">
+<meta name="theme-color" content="<?= $theme === 'dark' ? '#0D1D1F' : '#F3F5F8' ?>">
 <title><?= e(($title ?? 'Dashboard') . ' · RLC File Tracker') ?></title>
 <link rel="icon" href="<?= e(asset('img/rlc-r-monogram.png')) ?>">
 <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
@@ -43,14 +51,16 @@ $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Rose:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 <script>
-  (function(){try{var t=document.documentElement.getAttribute('data-theme')||localStorage.getItem('rlcft-theme');if(t&&t!=='system')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+  (function(){try{var t=document.documentElement.getAttribute('data-theme')||localStorage.getItem('rlcft-theme');if(t&&t!=='system')document.documentElement.setAttribute('data-theme',t);
+    if(!sessionStorage.getItem('rlcft-nav')){document.documentElement.classList.add('nav-intro');sessionStorage.setItem('rlcft-nav','1');}}catch(e){}})();
 </script>
 </head>
 <body>
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <a href="<?= e(url('')) ?>" class="brand">
-      <img src="<?= e(asset('img/rlc-logo-reversed.png')) ?>" alt="RLC Advocates LLP" class="brand-logo">
+      <img src="<?= e(asset('img/rlc-logo-colour.png')) ?>" alt="RLC Advocates LLP" class="brand-logo only-light">
+      <img src="<?= e(asset('img/rlc-logo-reversed.png')) ?>" alt="RLC Advocates LLP" class="brand-logo only-dark">
       <span class="brand-tag">File Tracker</span>
     </a>
     <nav class="nav">
@@ -63,6 +73,7 @@ $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [
             <?= icon($ic) ?><span><?= e($label) ?></span>
             <?php if ($href === 'requests' && $pending): ?><em class="pill pill-orange"><?= $pending ?></em><?php endif; ?>
             <?php if ($href === 'my-files' && $myCount): ?><em class="pill"><?= $myCount ?></em><?php endif; ?>
+            <?php if (str_contains($href, 'missing') && $missingCount): ?><em class="pill pill-red"><?= $missingCount ?></em><?php endif; ?>
           </a>
         <?php endforeach; ?>
       <?php endforeach; ?>

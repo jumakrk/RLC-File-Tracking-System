@@ -7,6 +7,8 @@ $verbs = [
     'return'    => ['Checked in', 'return', 'green'],
     'undo'      => ['Scan undone', 'refresh', 'grey'],
     'status'    => ['Status changed', 'edit', 'grey'],
+    'missing'   => ['Reported missing', 'alert', 'red'],
+    'found'     => ['Found', 'star', 'green'],
 ];
 ?>
 <?php if (!$items): ?>
@@ -25,7 +27,8 @@ $verbs = [
           <?php if (!empty($showFile)): ?><a href="<?= e(url('files/' . $m['file_id'])) ?>" class="file-no"><?= e(file_label($m)) ?></a> <?php endif; ?>
           <strong><?= e($verb) ?></strong>
           <?php if ($m['from_name'] ?? null): ?>from <?= e($m['from_name']) ?><?php endif; ?>
-          <?php if ($dest && $m['action'] !== 'status'): ?> → <?= e($dest) ?><?php endif; ?>
+          <?php if ($dest && !in_array($m['action'], ['status', 'missing', 'found'], true)): ?> → <?= e($dest) ?><?php endif; ?>
+          <?php if ($m['action'] === 'missing' && $m['location']): ?><span class="muted">(last at <?= e($m['location']) ?>)</span><?php endif; ?>
           <?php if ($m['action'] === 'status' && $m['note']): ?><span class="muted"><?= e($m['note']) ?></span><?php endif; ?>
         </p>
         <small class="muted">

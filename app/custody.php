@@ -126,6 +126,10 @@ function find_file(int $id): array
 
 function where_is(array $f): array
 {
+    if (!empty($f['missing_since'])) {
+        $last = $f['current_holder_id'] ? 'Last with ' . ($f['holder_name'] ?? 'a colleague') : 'Last at ' . ($f['current_location'] ?: ($f['home_location'] ?: registry_name()));
+        return ['kind' => 'missing', 'text' => 'Missing', 'sub' => $last . ' · reported ' . time_ago($f['missing_since']), 'since' => null, 'overdue' => false, 'missing' => true];
+    }
     if ($f['current_holder_id']) {
         $overdue = $f['due_back_at'] && strtotime($f['due_back_at']) < time();
         return [

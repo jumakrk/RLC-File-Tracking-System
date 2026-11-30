@@ -1,16 +1,32 @@
-<?php $temp = $_SESSION['temp_password'] ?? null; unset($_SESSION['temp_password']); ?>
+<?php $invited = array_filter($people, fn ($p) => !$p['password_hash'] && $p['is_active']); ?>
 <header class="page-head">
   <div><h1>People</h1><p class="muted">Who holds what, and where to find them.</p></div>
   <div class="page-actions">
     <?php if (can('users.manage')): ?>
       <a class="btn btn-ghost" href="<?= e(url('people' . (input('show') === 'all' ? '' : '?show=all'))) ?>"><?= input('show') === 'all' ? 'Hide inactive' : 'Show inactive' ?></a>
-      <a class="btn btn-primary" href="<?= e(url('users/new')) ?>"><?= icon('plus') ?><span>Add person</span></a>
+      <a class="btn btn-primary" href="<?= e(url('users/new')) ?>"><?= icon('plus') ?><span>Invite person</span></a>
     <?php endif; ?>
   </div>
 </header>
 
-<?php if ($temp): ?>
-  <div class="alert alert-info temp-pw">Temporary password for <strong><?= e($temp['for']) ?></strong>: <code data-copy><?= e($temp['pw']) ?></code> <small>Shown once. Share it in person or by phone, not email.</small></div>
+<?php if ($invited && can('users.manage')): ?>
+  <section class="card reveal invite-card">
+    <header class="card-head"><h2>Waiting to join <span class="pill pill-orange"><?= count($invited) ?></span></h2><span class="muted small">Invitation links last <?= e(ttl_words('invite')) ?></span></header>
+    <ul class="list">
+      <?php foreach ($invited as $p): ?>
+        <li class="list-row">
+          <span class="avatar sm place"><?= e(initials($p['name'])) ?></span>
+          <span class="list-main"><strong><?= e($p['name']) ?></strong><span class="list-title"><?= e($p['email']) ?> · <?= e($p['role_name']) ?> · invited <?= e(time_ago($p['invited_at'] ?? $p['created_at'])) ?></span></span>
+          <span class="list-side">
+            <form method="post" action="<?= e(url('users/' . $p['id'] . '/invite')) ?>"><?= csrf_field() ?><button class="btn btn-sm btn-ghost"><?= icon('refresh') ?>Resend</button></form>
+            <?php if (!is_config_super_admin($p['email'])): ?>
+              <form method="post" action="<?= e(url('users/' . $p['id'] . '/cancel-invite')) ?>" data-confirm="Cancel the invitation for <?= e($p['email']) ?>? Their link will stop working."><?= csrf_field() ?><button class="btn btn-sm btn-danger">Cancel</button></form>
+            <?php endif; ?>
+          </span>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
 <?php endif; ?>
 
 <form method="get" class="filters card" data-autosubmit>
@@ -19,13 +35,14 @@
 </form>
 
 <div class="people-grid">
-  <?php foreach ($people as $i => $p): ?>
+  <?php foreach ($people as $i => $p): if (!$p['password_hash'] && $p['is_active']) continue; ?>
     <article class="card person reveal <?= $p['is_active'] ? '' : 'is-inactive' ?>" style="--d:<?= min($i, 16) * 30 ?>ms">
       <div class="person-top">
         <span class="avatar lg role-<?= e($p['role_slug']) ?>"><?= e(initials($p['name'])) ?></span>
         <div>
           <h3><?= e($p['name']) ?></h3>
           <span class="badge badge-role role-<?= e($p['role_slug']) ?>"><?= e($p['role_name']) ?></span>
+          <?php if (is_config_super_admin($p['email'])): ?><span class="badge badge-outline" title="Set in config.php"><?= icon('lock', 'ic-xs') ?> Owner</span><?php endif; ?>
           <?php if (!$p['is_active']): ?><span class="badge badge-grey">Inactive</span><?php endif; ?>
         </div>
       </div>

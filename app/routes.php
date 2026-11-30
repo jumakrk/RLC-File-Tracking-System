@@ -8,6 +8,13 @@ return [
     ['GET',  'login',                    'login_form',           'guest'],
     ['POST', 'login',                    'login_post',           'guest'],
     ['POST', 'logout',                   'logout_post',          'auth'],
+    ['GET',  'forgot-password',          'forgot_form',          'guest'],
+    ['POST', 'forgot-password',          'forgot_post',          'guest'],
+    ['GET',  'password/{key}',           'password_form',        'public'],
+    ['POST', 'password/{key}',           'password_post',        'public'],
+    ['GET',  'dev/outbox',               'outbox_index',         'public'],
+    ['GET',  'setup',                    'setup_form',           'guest'],
+    ['POST', 'setup',                    'setup_post',           'guest'],
 
     // QR labels encode /s/{token}. Signed in: custody moves to you immediately.
     ['GET',  's/{token}',                'scan_token',           'auth'],
@@ -30,6 +37,8 @@ return [
     ['POST', 'files/{id}/watch',         'files_watch',          'files.view'],
     ['POST', 'files/{id}/regenerate-qr', 'files_regenerate_qr',  'labels.print'],
     ['POST', 'files/{id}/nudge',         'files_nudge',          'requests.create'],
+    ['POST', 'files/{id}/missing',       'files_report_missing', 'files.missing'],
+    ['POST', 'files/{id}/found',         'files_mark_found',     'files.missing'],
 
     ['GET',  'my-files',                 'my_files',             'auth'],
     ['GET',  'requests',                 'requests_index',       'requests.create'],
@@ -43,6 +52,9 @@ return [
     ['POST', 'users',                    'users_store',          'users.manage'],
     ['GET',  'users/{id}/edit',          'users_edit',           'users.manage'],
     ['POST', 'users/{id}',               'users_update',         'users.manage'],
+    ['POST', 'users/{id}/invite',        'users_resend_invite',  'users.manage'],
+    ['POST', 'users/{id}/cancel-invite', 'users_cancel_invite',  'users.manage'],
+    ['POST', 'users/{id}/send-reset',    'users_send_reset',     'users.manage'],
     ['GET',  'profile',                  'profile',              'auth'],
     ['POST', 'profile',                  'profile_update',       'auth'],
     ['POST', 'profile/theme',            'profile_theme',        'auth'],
@@ -61,6 +73,7 @@ return [
 
     ['GET',  'settings',                 'settings_index',       'settings.manage'],
     ['POST', 'settings',                 'settings_update',      'settings.manage'],
+    ['POST', 'settings/test-email',      'settings_test_email',  'settings.manage'],
 
     ['GET',  'api/search',               'api_search',           'files.view'],
     ['GET',  'api/notifications',        'api_notifications',    'auth'],

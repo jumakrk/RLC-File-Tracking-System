@@ -5,7 +5,9 @@ $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good ev
 $first = explode(' ', $me['name'])[0];
 $max = max(1, max(array_column($series, 'n')));
 ?>
+<?php $myOverdue = count(array_filter($myFiles, fn ($f) => $f['due_back_at'] && strtotime($f['due_back_at']) < time())); ?>
 <section class="hero-band reveal">
+  <svg class="hero-art" viewBox="0 0 260 260" aria-hidden="true"><circle cx="130" cy="130" r="120"/><circle cx="130" cy="130" r="88"/><circle cx="130" cy="130" r="56"/></svg>
   <div>
     <p class="eyebrow"><?= e(fmt_date(time())) ?></p>
     <h1 class="display"><?= e($greet) ?>, <?= e($first) ?>.</h1>
@@ -13,6 +15,12 @@ $max = max(1, max(array_column($series, 'n')));
       <?php if ($myFiles): ?>You hold <strong><?= count($myFiles) ?></strong> file<?= count($myFiles) === 1 ? '' : 's' ?><?php if ($waitingOnMe): ?> and <strong class="text-orange"><?= count($waitingOnMe) ?></strong> colleague<?= count($waitingOnMe) === 1 ? ' is' : 's are' ?> waiting on them<?php endif; ?>.
       <?php else: ?>You are not holding any files right now.<?php endif; ?>
     </p>
+    <div class="hero-chips">
+      <?php if ($myOverdue): ?><a href="<?= e(url('my-files?sort=due')) ?>" class="badge badge-red"><?= icon('clock', 'ic-xs') ?> <?= $myOverdue ?> of yours overdue</a><?php endif; ?>
+      <?php if ((int) ($stats['missing'] ?? 0)): ?><a href="<?= e(url('files?where=missing')) ?>" class="badge badge-red"><?= icon('alert', 'ic-xs') ?> <?= (int) $stats['missing'] ?> missing in the firm</a><?php endif; ?>
+      <?php if (($me['role_slug'] ?? '') === 'read_only'): ?><span class="badge badge-role role-read_only"><?= icon('eye', 'ic-xs') ?> Read-only access: ask the Super Admin to assign your role</span><?php endif; ?>
+      <span class="badge badge-blue"><?= icon('refresh', 'ic-xs') ?> <?= (int) $stats['moves_today'] ?> moves today</span>
+    </div>
   </div>
   <div class="hero-actions">
     <?php if (can('custody.scan')): ?><a href="<?= e(url('scan')) ?>" class="btn btn-orange btn-lg"><?= icon('scan') ?>Scan a file</a><?php endif; ?>
@@ -26,7 +34,8 @@ $max = max(1, max(array_column($series, 'n')));
       ['Total files', $stats['total'] ?? 0, 'folder', 'files', 'blue'],
       ['In the registry', $stats['in_registry'] ?? 0, 'pin', 'files?where=registry', 'green'],
       ['Checked out', $stats['checked_out'] ?? 0, 'handoff', 'files?where=out', 'navy'],
-      ['Overdue', $stats['overdue'] ?? 0, 'alert', 'files?where=overdue', 'orange'],
+      ['Overdue', $stats['overdue'] ?? 0, 'clock', 'files?where=overdue', 'orange'],
+      ['Missing', $stats['missing'] ?? 0, 'alert', 'files?where=missing', 'red'],
   ];
   foreach ($cards as $i => [$label, $n, $ic, $href, $tone]): ?>
     <a href="<?= e(url($href)) ?>" class="stat stat-<?= $tone ?> reveal" style="--d:<?= $i * 70 ?>ms">

@@ -37,7 +37,8 @@ function files_query(array $f): array
     switch (true) {
         case $f['where'] === 'registry': $w[] = 'f.current_holder_id IS NULL'; break;
         case $f['where'] === 'out':      $w[] = 'f.current_holder_id IS NOT NULL'; break;
-        case $f['where'] === 'overdue':  $w[] = 'f.current_holder_id IS NOT NULL AND f.due_back_at < NOW()'; break;
+        case $f['where'] === 'overdue':  $w[] = 'f.current_holder_id IS NOT NULL AND f.due_back_at < NOW() AND f.missing_since IS NULL'; break;
+        case $f['where'] === 'missing':  $w[] = 'f.missing_since IS NOT NULL'; break;
         case $f['where'] === 'me':       $w[] = 'f.current_holder_id = ?'; $p[] = current_user()['id']; break;
         case str_starts_with($f['where'], 'user:'): $w[] = 'f.current_holder_id = ?'; $p[] = (int) substr($f['where'], 5); break;
     }
@@ -68,7 +69,7 @@ function files_index(): void
     $files = rows("SELECT f.*, u.name AS holder_name, u.desk_location AS holder_desk, u.extension AS holder_ext
         FROM files f LEFT JOIN users u ON u.id = f.current_holder_id
         WHERE {$qq['where']} ORDER BY {$qq['order']} LIMIT {$pg['per']} OFFSET {$pg['offset']}", $qq['params']);
-    $holders = rows('SELECT id, name FROM users WHERE is_active = 1 ORDER BY name');
+    $holders = rows('SELECT id, name FROM users WHERE is_active = 1 AND password_hash IS NOT NULL ORDER BY name');
     $advocates = array_column(rows("SELECT DISTINCT advocate_name FROM files WHERE advocate_name IS NOT NULL AND advocate_name <> '' ORDER BY advocate_name"), 'advocate_name');
     view('files/index', ['title' => 'Files', 'files' => $files, 'pg' => $pg, 'f' => $f, 'holders' => $holders, 'advocates' => $advocates]);
 }
@@ -91,7 +92,7 @@ function files_show(int $id): void
     $volumes = rows('SELECT id, volume, current_holder_id, current_location FROM files WHERE file_no = ? AND id <> ? ORDER BY volume', [$file['file_no'], $id]);
     $watching = (bool) val('SELECT 1 FROM file_watchers WHERE user_id = ? AND file_id = ?', [$me['id'], $id]);
     $myRequest = (bool) val("SELECT 1 FROM file_requests WHERE file_id = ? AND requested_by = ? AND status = 'pending'", [$id, $me['id']]);
-    $people = rows('SELECT id, name, department FROM users WHERE is_active = 1 AND id <> ? ORDER BY name', [$me['id']]);
+    $people = rows('SELECT id, name, department FROM users WHERE is_active = 1 AND password_hash IS NOT NULL AND id <> ? ORDER BY name', [$me['id']]);
     $locations = rows('SELECT name FROM locations ORDER BY is_registry DESC, name');
     view('files/show', compact('file', 'movements', 'requests', 'volumes', 'watching', 'myRequest', 'people', 'locations') + ['title' => file_label($file)]);
 }
@@ -207,9 +208,12 @@ function files_take(int $id): void
 {
     $file = find_file($id);
     if ($err = custody_denied($file, 'take')) custody_fail($err, $id);
-    if ((int) $file['current_holder_id'] === (int) current_user()['id']) custody_respond($file, 'You already hold this file.');
+    // Physically taking a missing file means it has been found.
+    $wasMissing = (bool) $file['missing_since'];
+    if ($wasMissing) missing_clear($file, 'manual');
+    if ((int) $file['current_holder_id'] === (int) current_user()['id']) custody_respond($file, $wasMissing ? 'Marked as found. It is with you.' : 'You already hold this file.');
     $mid = custody_move($file, (int) current_user()['id'], 'take', 'manual', (string) input('note', ''));
-    custody_respond($file, file_label($file) . ' is now with you.', $mid);
+    custody_respond($file, file_label($file) . ($wasMissing ? ' marked as found and is now with you.' : ' is now with you.'), $mid);
 }
 
 function files_transfer(int $id): void
@@ -217,7 +221,7 @@ function files_transfer(int $id): void
     $file = find_file($id);
     if ($err = custody_denied($file, 'transfer')) custody_fail($err, $id);
     $to = (int) input('to_user_id', 0);
-    $target = row('SELECT id, name FROM users WHERE id = ? AND is_active = 1', [$to]);
+    $target = row('SELECT id, name FROM users WHERE id = ? AND is_active = 1 AND password_hash IS NOT NULL', [$to]);
     if (!$target) custody_fail('Choose who is receiving the file.', $id);
     $mid = custody_move($file, $to, 'transfer', 'manual', (string) input('note', ''));
     custody_respond($file, file_label($file) . ' handed to ' . $target['name'] . '.', $mid);
@@ -261,7 +265,7 @@ function files_request(int $id): void
     } else {
         // In the registry: tell everyone who can issue files.
         foreach (rows("SELECT DISTINCT u.id FROM users u JOIN role_permissions rp ON rp.role_id = u.role_id JOIN permissions p ON p.id = rp.permission_id
-                       WHERE u.is_active = 1 AND p.slug = 'requests.manage' AND u.id <> ?", [$me['id']]) as $u) {
+                       WHERE u.is_active = 1 AND u.password_hash IS NOT NULL AND p.slug = 'requests.manage' AND u.id <> ?", [$me['id']]) as $u) {
             notify((int) $u['id'], 'request', 'Registry request: ' . file_label($file), $body, 'files/' . $id);
         }
     }
@@ -323,4 +327,69 @@ function requests_cancel(int $id): void
     update('file_requests', ['status' => 'cancelled', 'closed_at' => date('Y-m-d H:i:s')], 'id = ?', [$id]);
     flash('success', 'Request cancelled.');
     back('requests');
+}
+
+// ---------------------------------------------------------------------------
+// Lost / missing files
+// ---------------------------------------------------------------------------
+
+/** People who should hear about a missing file: holder, responsible advocate, watchers, registry staff. */
+function missing_audience(array $file): array
+{
+    $ids = [];
+    if ($file['current_holder_id']) $ids[] = (int) $file['current_holder_id'];
+    if (!empty($file['advocate_id'])) $ids[] = (int) $file['advocate_id'];
+    foreach (rows('SELECT user_id FROM file_watchers WHERE file_id = ?', [$file['id']]) as $w) $ids[] = (int) $w['user_id'];
+    foreach (rows("SELECT DISTINCT u.id FROM users u JOIN role_permissions rp ON rp.role_id = u.role_id JOIN permissions p ON p.id = rp.permission_id
+                   WHERE u.is_active = 1 AND u.password_hash IS NOT NULL AND p.slug = 'requests.manage'") as $u) $ids[] = (int) $u['id'];
+    return array_values(array_diff(array_unique($ids), [(int) current_user()['id']]));
+}
+
+function files_report_missing(int $id): void
+{
+    $file = find_file($id);
+    if ($file['missing_since']) custody_fail('This file is already reported missing.', $id);
+    $note = mb_substr((string) input('note', ''), 0, 255);
+    $me = current_user();
+    update('files', ['missing_since' => date('Y-m-d H:i:s'), 'missing_reported_by' => $me['id'], 'missing_note' => $note ?: null, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$id]);
+    $w = where_is($file);
+    insert('file_movements', ['file_id' => $id, 'action' => 'missing', 'from_user_id' => $file['current_holder_id'], 'location' => $file['current_holder_id'] ? null : $w['text'],
+        'by_user_id' => $me['id'], 'method' => 'manual', 'note' => $note ?: null, 'ip' => client_ip()]);
+    $last = $w['kind'] === 'person' ? 'last with ' . $w['text'] : 'last at ' . $w['text'];
+    foreach (missing_audience($file) as $uid) {
+        notify($uid, 'missing', file_label($file) . ' reported missing', $me['name'] . ' could not find it (' . $last . ').' . ($note ? ' “' . $note . '”' : ''), 'files/' . $id);
+    }
+    audit('file.missing', 'file', $id, ['note' => $note]);
+    custody_respond($file, file_label($file) . ' reported missing. The registry, the advocate and watchers have been alerted.');
+}
+
+/** Clears the missing flag and logs who found it. Custody is set separately by the caller. */
+function missing_clear(array $file, string $how): void
+{
+    $me = current_user();
+    update('files', ['missing_since' => null, 'missing_reported_by' => null, 'missing_note' => null], 'id = ?', [$file['id']]);
+    insert('file_movements', ['file_id' => $file['id'], 'action' => 'found', 'by_user_id' => $me['id'], 'method' => $how === 'qr' ? 'qr' : 'manual',
+        'note' => $how === 'qr' ? 'Found by scanning its label' : null, 'ip' => client_ip()]);
+    $reporter = (int) ($file['missing_reported_by'] ?? 0);
+    $notify = array_unique(array_merge(missing_audience($file), $reporter ? [$reporter] : []));
+    foreach ($notify as $uid) {
+        if ($uid === (int) $me['id']) continue;
+        notify($uid, 'found', file_label($file) . ' has been found', 'Found by ' . $me['name'] . '.', 'files/' . $file['id']);
+    }
+    audit('file.found', 'file', (int) $file['id'], ['how' => $how]);
+}
+
+function files_mark_found(int $id): void
+{
+    $file = find_file($id);
+    if (!$file['missing_since']) custody_fail('This file is not reported missing.', $id);
+    missing_clear($file, 'manual');
+    $where = (string) input('found_with', 'me');
+    if ($where === 'me' && can('custody.scan')) {
+        $mid = custody_move($file, (int) current_user()['id'], 'take', 'manual', 'Taken when found');
+        custody_respond($file, file_label($file) . ' marked as found and is now with you.', $mid);
+    }
+    $loc = val('SELECT name FROM locations WHERE name = ?', [$where]) ?: registry_name();
+    $mid = custody_move($file, null, 'return', 'manual', 'Returned when found', (string) $loc);
+    custody_respond($file, file_label($file) . ' marked as found and checked in to ' . $loc . '.', $mid);
 }

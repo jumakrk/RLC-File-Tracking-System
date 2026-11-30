@@ -11,7 +11,8 @@ function dashboard(): void
         COUNT(*) AS total,
         SUM(f.current_holder_id IS NULL) AS in_registry,
         SUM(f.current_holder_id IS NOT NULL) AS checked_out,
-        SUM(f.current_holder_id IS NOT NULL AND f.due_back_at < NOW()) AS overdue,
+        SUM(f.current_holder_id IS NOT NULL AND f.due_back_at < NOW() AND f.missing_since IS NULL) AS overdue,
+        SUM(f.missing_since IS NOT NULL) AS missing,
         SUM(f.status = 'open') AS active
         FROM files f WHERE $vis") ?: [];
     $stats['requests'] = (int) val("SELECT COUNT(*) FROM file_requests WHERE status = 'pending'");

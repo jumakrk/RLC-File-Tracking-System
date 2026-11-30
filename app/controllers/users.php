@@ -21,7 +21,7 @@ function people_index(): void
 
 function users_create(): void
 {
-    view('users/form', ['title' => 'Add person', 'user' => null, 'roles' => roles_assignable()]);
+    view('users/form', ['title' => 'Invite a person', 'user' => null, 'roles' => roles_assignable()]);
 }
 
 function users_edit(int $id): void
@@ -64,19 +64,62 @@ function users_store(): void
         flash('error', 'Someone already uses that email.');
         redirect('users/new');
     }
-    $roleId = is_super_admin() && input('role_id') ? (int) input('role_id') : (int) val("SELECT id FROM roles WHERE slug = 'user'");
-    $temp = (string) input('password', '');
-    if ($temp === '') $temp = substr(strtr(base64_encode(random_bytes(9)), '+/', 'Xy'), 0, 12) . '7';
-    if ($p = password_problem($temp)) {
-        keep_old();
-        flash('error', $p);
-        redirect('users/new');
-    }
-    $id = insert('users', $d + ['role_id' => $roleId, 'password_hash' => password_hash($temp, PASSWORD_DEFAULT), 'must_change_pw' => 1]);
-    audit('user.create', 'user', $id, ['email' => $d['email'], 'role_id' => $roleId]);
+    $roleId = is_super_admin() && input('role_id') ? (int) input('role_id') : (int) val("SELECT id FROM roles WHERE slug = 'read_only'");
+    if (is_config_super_admin($d['email'])) $roleId = (int) val("SELECT id FROM roles WHERE slug = 'super_admin'");
+    $id = insert('users', $d + ['role_id' => $roleId, 'invited_by' => current_user()['id'], 'invited_at' => date('Y-m-d H:i:s')]);
+    audit('user.invite', 'user', $id, ['email' => $d['email'], 'role_id' => $roleId]);
     clear_old();
-    $_SESSION['temp_password'] = ['for' => $d['name'], 'pw' => $temp];
-    flash('success', $d['name'] . ' added. Share the temporary password privately; they must change it on first sign-in.');
+    $u = row('SELECT * FROM users WHERE id = ?', [$id]);
+    if (send_invitation($u)) {
+        flash('success', 'Invitation sent to ' . $d['email'] . '. ' . $d['name'] . ' can sign in once they confirm their email and choose a password (the link lasts ' . ttl_words('invite') . ').');
+    } else {
+        flash('error', $d['name'] . ' was added, but the invitation email could not be sent: ' . last_mail_error() . ' Fix email in Settings, then use Resend invitation.');
+    }
+    redirect('people');
+}
+
+function users_resend_invite(int $id): void
+{
+    $u = row('SELECT * FROM users WHERE id = ? AND is_active = 1', [$id]) ?? abort(404);
+    if ($u['password_hash']) {
+        flash('info', $u['name'] . ' has already accepted their invitation.');
+        redirect('people');
+    }
+    update('users', ['invited_at' => date('Y-m-d H:i:s')], 'id = ?', [$id]);
+    $ok = send_invitation($u);
+    audit('user.invite_resent', 'user', $id);
+    flash($ok ? 'success' : 'error', $ok ? 'New invitation sent to ' . $u['email'] . '. Earlier links no longer work.' : 'Could not send: ' . last_mail_error());
+    redirect('people');
+}
+
+function users_cancel_invite(int $id): void
+{
+    $u = row('SELECT * FROM users WHERE id = ?', [$id]) ?? abort(404);
+    if ($u['password_hash']) {
+        flash('error', $u['name'] . ' has already joined. Deactivate the account instead.');
+        redirect('people');
+    }
+    if (is_config_super_admin($u['email'])) abort(403, 'This address is a Super Admin in config.php and cannot be removed here.');
+    $hasHistory = val('SELECT 1 FROM file_movements WHERE to_user_id = ? OR from_user_id = ? OR by_user_id = ? LIMIT 1', [$id, $id, $id])
+        || val('SELECT 1 FROM files WHERE current_holder_id = ? LIMIT 1', [$id]);
+    if ($hasHistory) {
+        update('users', ['is_active' => 0], 'id = ?', [$id]);
+        q('UPDATE user_tokens SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [$id]);
+    } else {
+        q('DELETE FROM users WHERE id = ?', [$id]);
+    }
+    audit('user.invite_cancelled', 'user', $id, ['email' => $u['email']]);
+    flash('success', 'Invitation for ' . $u['email'] . ' cancelled. The emailed link no longer works.');
+    redirect('people');
+}
+
+function users_send_reset(int $id): void
+{
+    $u = row('SELECT * FROM users WHERE id = ? AND is_active = 1', [$id]) ?? abort(404);
+    if (!$u['password_hash']) redirect('people');
+    $ok = send_password_reset($u);
+    audit('user.reset_sent', 'user', $id);
+    flash($ok ? 'success' : 'error', $ok ? 'Password reset link sent to ' . $u['email'] . '.' : 'Could not send: ' . last_mail_error());
     redirect('people');
 }
 
@@ -94,12 +137,17 @@ function users_update(int $id): void
         redirect("users/$id/edit");
     }
     $isSelf = (int) current_user()['id'] === $id;
-    $d['is_active'] = $isSelf ? 1 : (input('is_active') ? 1 : 0);
+    $locked = is_config_super_admin($user['email']);
+    if ($locked && $d['email'] !== mb_strtolower($user['email'])) {
+        flash('error', 'This Super Admin email is set in config.php. Change it there, not here.');
+        redirect("users/$id/edit");
+    }
+    $d['is_active'] = ($isSelf || $locked) ? 1 : (input('is_active') ? 1 : 0);
 
-    if (is_super_admin() && input('role_id')) {
+    if (is_super_admin() && input('role_id') && !$locked) {
         $newRole = (int) input('role_id');
         if ($isSelf && $newRole !== (int) $user['role_id']) {
-            $others = (int) val("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.slug = 'super_admin' AND u.is_active = 1 AND u.id <> ?", [$id]);
+            $others = (int) val("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.slug = 'super_admin' AND u.is_active = 1 AND u.password_hash IS NOT NULL AND u.id <> ?", [$id]);
             if ($others === 0) {
                 flash('error', 'You are the only Super Admin. Promote someone else before changing your own role.');
                 redirect("users/$id/edit");
@@ -112,16 +160,6 @@ function users_update(int $id): void
         $d['role_id'] = $newRole;
     }
 
-    $pw = (string) input('password', '');
-    if ($pw !== '') {
-        if ($p = password_problem($pw)) {
-            flash('error', $p);
-            redirect("users/$id/edit");
-        }
-        $d['password_hash'] = password_hash($pw, PASSWORD_DEFAULT);
-        $d['must_change_pw'] = 1;
-        audit('user.password_reset', 'user', $id);
-    }
     $d['updated_at'] = date('Y-m-d H:i:s');
     update('users', $d, 'id = ?', [$id]);
     if (!$d['is_active'] && $user['is_active']) {

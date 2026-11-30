@@ -7,6 +7,19 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
 ?>
 <nav class="crumbs"><a href="<?= e(url('files')) ?>">Files</a><span>/</span><span><?= e(file_label($file)) ?></span></nav>
 
+<?php if ($file['missing_since']):
+  $reporter = $file['missing_reported_by'] ? val('SELECT name FROM users WHERE id = ?', [$file['missing_reported_by']]) : null; ?>
+  <section class="missing-banner reveal" role="alert">
+    <span class="missing-pulse"><?= icon('alert') ?></span>
+    <div class="missing-text">
+      <strong>This file is reported missing</strong>
+      <span>Reported <?= e(time_ago($file['missing_since'])) ?><?= $reporter ? ' by ' . e($reporter) : '' ?> · <?= e($w['sub']) ?><?= $file['missing_note'] ? ' · “' . e($file['missing_note']) . '”' : '' ?></span>
+      <small>Whoever finds it can scan its label to mark it found automatically.</small>
+    </div>
+    <?php if (can('files.missing')): ?><button class="btn btn-primary" data-open="#dlg-found"><?= icon('check') ?>Mark as found</button><?php endif; ?>
+  </section>
+<?php endif; ?>
+
 <section class="file-hero card reveal">
   <div class="file-hero-main">
     <div class="file-hero-top">
@@ -19,10 +32,10 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
     <p class="muted"><?= e($file['client_name']) ?><?= $file['advocate_name'] ? ' · ' . e($file['advocate_name']) : '' ?><?= $file['assisting_name'] ? ' (assisted by ' . e($file['assisting_name']) . ')' : '' ?></p>
   </div>
 
-  <div class="whereabouts <?= $w['overdue'] ? 'is-overdue' : '' ?>">
+  <div class="whereabouts <?= $w['overdue'] ? 'is-overdue' : '' ?> <?= $w['kind'] === 'missing' ? 'is-missing' : '' ?>">
     <span class="whereabouts-label"><?= icon('pin') ?> Right now</span>
     <div class="whereabouts-who">
-      <?php if ($w['kind'] === 'person'): ?><span class="avatar lg"><?= e(initials($w['text'])) ?></span><?php else: ?><span class="avatar lg place"><?= icon('folder') ?></span><?php endif; ?>
+      <?php if ($w['kind'] === 'person'): ?><span class="avatar lg"><?= e(initials($w['text'])) ?></span><?php elseif ($w['kind'] === 'missing'): ?><span class="avatar lg missing"><?= icon('alert') ?></span><?php else: ?><span class="avatar lg place"><?= icon('folder') ?></span><?php endif; ?>
       <div>
         <strong><?= $mine ? 'With you' : e($w['text']) ?></strong>
         <small><?= e($w['sub']) ?></small>
@@ -136,7 +149,7 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
     </section>
     <?php endif; ?>
 
-    <?php if (can('files.status') || can('labels.print') || can('files.delete')): ?>
+    <?php if (can('files.status') || can('labels.print') || can('files.delete') || can('files.missing')): ?>
     <section class="card reveal">
       <header class="card-head"><h2>Manage</h2></header>
       <div class="stack">
@@ -146,6 +159,9 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
             <select name="status"><?php foreach (FILE_STATUSES as $s): ?><option value="<?= $s ?>" <?= $file['status'] === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option><?php endforeach; ?></select>
             <button class="btn btn-sm btn-ghost">Set status</button>
           </form>
+        <?php endif; ?>
+        <?php if (can('files.missing') && !$file['missing_since']): ?>
+          <button class="btn btn-sm btn-danger btn-block" data-open="#dlg-missing"><?= icon('alert') ?>Report missing</button>
         <?php endif; ?>
         <?php if (can('labels.print')): ?>
           <form method="post" action="<?= e(url('files/' . $file['id'] . '/regenerate-qr')) ?>" data-confirm="Issue a new QR code? The current printed label will stop working."><?= csrf_field() ?><button class="btn btn-sm btn-ghost btn-block"><?= icon('refresh') ?>Replace lost label</button></form>
@@ -159,6 +175,7 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
   </aside>
 </div>
 
+<?php if (can('requests.create')): ?>
 <dialog id="dlg-request" class="dialog">
   <form method="post" action="<?= e(url('files/' . $file['id'] . '/request')) ?>" class="stack">
     <?= csrf_field() ?>
@@ -169,7 +186,36 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
     <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Send request</button></div>
   </form>
 </dialog>
+<?php endif; ?>
 
+<?php if (can('files.missing')): ?>
+<dialog id="dlg-missing" class="dialog">
+  <form method="post" action="<?= e(url('files/' . $file['id'] . '/missing')) ?>" class="stack">
+    <?= csrf_field() ?>
+    <h2>Report <?= e(file_label($file)) ?> missing</h2>
+    <p class="muted">The registry, the responsible advocate, <?= $file['current_holder_id'] ? e($w['text']) . ' (current holder) ' : '' ?>and anyone watching the file will be alerted. Its last known location is kept so people know where to look.</p>
+    <label>Where have you looked? <span class="muted">(optional)</span><input name="note" maxlength="255" placeholder="e.g. Not on Room 7 desk or in the registry"></label>
+    <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-danger-solid"><?= icon('alert') ?>Report missing</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-found" class="dialog">
+  <form method="post" action="<?= e(url('files/' . $file['id'] . '/found')) ?>" class="stack">
+    <?= csrf_field() ?>
+    <h2>Mark <?= e(file_label($file)) ?> as found</h2>
+    <label>Where is it now?
+      <select name="found_with">
+        <?php if (can('custody.scan')): ?><option value="me">With me</option><?php endif; ?>
+        <?php foreach ($locations as $l): ?><option><?= e($l['name']) ?></option><?php endforeach; ?>
+      </select>
+    </label>
+    <p class="muted small">Tip: scanning its QR label does this in one step.</p>
+    <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary"><?= icon('check') ?>Mark as found</button></div>
+  </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($canReturn): ?>
 <dialog id="dlg-return" class="dialog">
   <form method="post" action="<?= e(url('files/' . $file['id'] . '/return')) ?>" class="stack">
     <?= csrf_field() ?>
@@ -183,4 +229,5 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
     <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Check in</button></div>
   </form>
 </dialog>
+<?php endif; ?>
 <?php $scripts = ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js']; ?>

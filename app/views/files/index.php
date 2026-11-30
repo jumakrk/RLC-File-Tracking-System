@@ -6,11 +6,12 @@ $chips = [
     'out'      => 'Checked out',
     'overdue'  => 'Overdue',
     'me'       => 'With me',
+    'missing'  => 'Missing',
 ];
 ?>
 <header class="page-head">
   <div>
-    <h1><?= $isMine ? 'Files with you' : 'Files' ?></h1>
+    <h1><?= $isMine ? 'Files with you' : (($f['where'] ?? '') === 'missing' ? 'Missing files' : 'Files') ?></h1>
     <p class="muted"><?= number_format($pg['total']) ?> file<?= $pg['total'] === 1 ? '' : 's' ?><?= $f['q'] !== '' ? ' matching “' . e($f['q']) . '”' : '' ?></p>
   </div>
   <div class="page-actions">
@@ -45,7 +46,7 @@ $chips = [
 
 <div class="chips">
   <?php foreach ($chips as $k => $v): ?>
-    <a href="<?= e(url('files' . query_with(['where' => $k, 'page' => null]))) ?>" class="chip <?= $f['where'] === $k ? 'is-on' : '' ?>"><?= e($v) ?></a>
+    <a href="<?= e(url('files' . query_with(['where' => $k, 'page' => null]))) ?>" class="chip <?= $k === 'missing' ? 'chip-danger' : '' ?> <?= $f['where'] === $k ? 'is-on' : '' ?>"><?= e($v) ?></a>
   <?php endforeach; ?>
 </div>
 

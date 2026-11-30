@@ -17,12 +17,31 @@ function current_user(): ?array
         unset($_SESSION['uid']);
         return null;
     }
+    // Addresses listed in config 'super_admins' are always Super Admin, whatever the database says.
+    if (is_config_super_admin($u['email']) && $u['role_slug'] !== 'super_admin') {
+        $sa = row("SELECT id, slug, name FROM roles WHERE slug = 'super_admin'");
+        update('users', ['role_id' => $sa['id']], 'id = ?', [$u['id']]);
+        $u['role_id'] = $sa['id'];
+        $u['role_slug'] = $sa['slug'];
+        $u['role_name'] = $sa['name'];
+    }
     $u['permissions'] = array_flip(array_column(
         rows('SELECT p.slug FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = ?', [$u['role_id']]),
         'slug'
     ));
     $user = $u;
     return $user;
+}
+
+/** Super Admin emails from config.php. Kept out of the code and out of git. */
+function config_super_admins(): array
+{
+    return array_values(array_filter(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) config('super_admins', []))));
+}
+
+function is_config_super_admin(?string $email): bool
+{
+    return $email !== null && in_array(mb_strtolower(trim($email)), config_super_admins(), true);
 }
 
 function is_super_admin(): bool
@@ -56,7 +75,8 @@ function require_perm(string $perm): void
 function too_many_attempts(string $email): bool
 {
     $max = (int) config('login_max_attempts', 6);
-    $n = (int) val('SELECT COUNT(*) FROM login_attempts WHERE (email = ? OR ip = ?) AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)', [$email, client_ip()]);
+    // Keys containing ":" are other throttles (e.g. reset requests) and must not lock out sign-in.
+    $n = (int) val("SELECT COUNT(*) FROM login_attempts WHERE (email = ? OR (ip = ? AND email NOT LIKE '%:%')) AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)", [$email, client_ip()]);
     return $n >= $max;
 }
 
@@ -67,7 +87,8 @@ function attempt_login(string $email, string $password): ?string
         return 'Too many attempts. Wait 15 minutes and try again.';
     }
     $u = row('SELECT * FROM users WHERE email = ?', [$email]);
-    if (!$u || !password_verify($password, $u['password_hash'])) {
+    // Invited people have no password until they use their link; treat them like a wrong password.
+    if (!$u || empty($u['password_hash']) || !password_verify($password, $u['password_hash'])) {
         insert('login_attempts', ['email' => $email, 'ip' => client_ip()]);
         return 'Email or password is incorrect.';
     }
@@ -83,6 +104,22 @@ function attempt_login(string $email, string $password): ?string
     update('users', ['last_login_at' => date('Y-m-d H:i:s')], 'id = ?', [$u['id']]);
     audit('auth.login', 'user', (int) $u['id']);
     return null;
+}
+
+/** Signs a person in directly (after they set a password from an emailed link). */
+function login_user(int $userId): void
+{
+    session_regenerate_id(true);
+    $_SESSION['uid'] = $userId;
+    update('users', ['last_login_at' => date('Y-m-d H:i:s')], 'id = ?', [$userId]);
+}
+
+/** Simple per-key throttle reusing login_attempts (e.g. for password reset requests). */
+function throttled(string $key, int $max, int $minutes): bool
+{
+    $n = (int) val('SELECT COUNT(*) FROM login_attempts WHERE email = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)', [$key, $minutes]);
+    insert('login_attempts', ['email' => mb_substr($key, 0, 160), 'ip' => client_ip()]);
+    return $n >= $max;
 }
 
 function logout(): void

@@ -2,6 +2,8 @@
 <span class="where where-<?= $w['kind'] ?> <?= $w['overdue'] ? 'is-overdue' : '' ?>">
   <?php if ($w['kind'] === 'person'): ?>
     <span class="avatar xs"><?= e(initials($w['text'])) ?></span>
+  <?php elseif ($w['kind'] === 'missing'): ?>
+    <span class="where-missing-icon"><?= icon('alert') ?></span>
   <?php else: ?>
     <?= icon('pin') ?>
   <?php endif; ?>

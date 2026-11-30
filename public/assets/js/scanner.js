@@ -38,7 +38,7 @@
     lastCode = code; lastAt = now; busy = true;
     try {
       const r = await post(BASE + '/api/scan', { code, mode });
-      const ok = r.ok && ['taken', 'returned', 'already', 'lookup', 'noop'].includes(r.state);
+      const ok = r.ok && ['taken', 'returned', 'already', 'lookup', 'noop', 'found'].includes(r.state);
       beep(ok); flash(ok);
       add(r, ok);
       if (!r.ok) toast(r.error || r.message || 'Scan failed.', { bad: true });
@@ -54,7 +54,7 @@
     if (empty) empty.remove();
     count++;
     countEl.textContent = count + (count === 1 ? ' scan' : ' scans');
-    const tone = !ok ? 'bad' : (r.state === 'taken' || r.state === 'returned') ? 'ok' : 'info';
+    const tone = !ok ? 'bad' : (r.state === 'taken' || r.state === 'returned' || r.state === 'found') ? 'ok' : 'info';
     const li = document.createElement('li');
     li.className = 'scan-entry ' + tone;
     const w = r.where || {};

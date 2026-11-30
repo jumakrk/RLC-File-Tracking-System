@@ -8,6 +8,23 @@
 </header>
 
 <div class="grid-dash">
+  <section class="card card-wide <?= $missing ? 'card-alert' : '' ?>">
+    <header class="card-head"><h2>Missing files <span class="pill pill-red"><?= count($missing) ?></span></h2><a class="link" href="<?= e(url('files?where=missing')) ?>">Open list <?= icon('arrow-right') ?></a></header>
+    <?php if (!$missing): ?><div class="empty-sm"><?= icon('check') ?><p>No files are reported missing.</p></div><?php else: ?>
+      <table class="table responsive">
+        <thead><tr><th>File</th><th>Last known</th><th>Reported</th><th>Note</th></tr></thead>
+        <tbody><?php foreach ($missing as $m): ?>
+          <tr>
+            <td data-label="File"><a class="cell-file" href="<?= e(url('files/' . $m['id'])) ?>"><span class="file-no"><?= e(file_label($m)) ?></span><span class="cell-title"><?= e($m['title']) ?></span></a></td>
+            <td data-label="Last known"><?= e($m['last_holder'] ?: ($m['current_location'] ?: registry_name())) ?></td>
+            <td data-label="Reported"><?= e(fmt_date($m['missing_since'])) ?><br><small class="muted">by <?= e($m['reporter'] ?: 'unknown') ?> · <?= e(time_ago($m['missing_since'])) ?></small></td>
+            <td data-label="Note" class="cell-wrap"><small class="muted"><?= e($m['missing_note'] ?: '—') ?></small></td>
+          </tr>
+        <?php endforeach; ?></tbody>
+      </table>
+    <?php endif; ?>
+  </section>
+
   <section class="card card-wide">
     <header class="card-head"><h2>Overdue files <span class="pill pill-orange"><?= count($overdue) ?></span></h2><span class="muted small">Out longer than <?= (int) setting('overdue_days', 7) ?> days</span></header>
     <?php if (!$overdue): ?><div class="empty-sm"><?= icon('check') ?><p>Nothing overdue.</p></div><?php else: ?>

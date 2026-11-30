@@ -22,7 +22,7 @@ function api_search(): void
     if (can('users.view')) {
         $like = "%$q%";
         $people = array_map(fn ($p) => ['name' => $p['name'], 'sub' => trim(($p['department'] ?? '') . ' ' . ($p['desk_location'] ? '· ' . $p['desk_location'] : '')), 'holding' => (int) $p['holding'], 'url' => url('files?where=user:' . $p['id'])],
-            rows('SELECT u.id, u.name, u.department, u.desk_location, (SELECT COUNT(*) FROM files f WHERE f.current_holder_id = u.id) holding FROM users u WHERE u.is_active = 1 AND u.name LIKE ? ORDER BY u.name LIMIT 4', [$like]));
+            rows('SELECT u.id, u.name, u.department, u.desk_location, (SELECT COUNT(*) FROM files f WHERE f.current_holder_id = u.id) holding FROM users u WHERE u.is_active = 1 AND u.password_hash IS NOT NULL AND u.name LIKE ? ORDER BY u.name LIMIT 4', [$like]));
     }
     json_out(['ok' => true, 'files' => $out, 'people' => $people]);
 }
@@ -48,5 +48,5 @@ function api_notifications_read(): void
 
 function api_users(): void
 {
-    json_out(['ok' => true, 'users' => rows('SELECT id, name, department FROM users WHERE is_active = 1 ORDER BY name')]);
+    json_out(['ok' => true, 'users' => rows('SELECT id, name, department FROM users WHERE is_active = 1 AND password_hash IS NOT NULL ORDER BY name')]);
 }

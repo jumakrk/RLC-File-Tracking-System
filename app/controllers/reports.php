@@ -12,7 +12,10 @@ function reports_index(): void
     $idle = rows("SELECT f.id, f.file_no, f.volume, f.title, f.updated_at FROM files f WHERE f.status = 'open'
         AND f.id NOT IN (SELECT file_id FROM file_movements WHERE created_at > DATE_SUB(NOW(), INTERVAL 180 DAY)) ORDER BY f.updated_at LIMIT 50");
     $noLabel = (int) val('SELECT COUNT(*) FROM files WHERE label_printed_at IS NULL');
-    view('admin/reports', compact('overdue', 'byHolder', 'byStatus', 'byArea', 'idle', 'noLabel') + ['title' => 'Reports']);
+    $missing = rows('SELECT f.id, f.file_no, f.volume, f.title, f.missing_since, f.missing_note, f.current_location, h.name AS last_holder, r.name AS reporter
+        FROM files f LEFT JOIN users h ON h.id = f.current_holder_id LEFT JOIN users r ON r.id = f.missing_reported_by
+        WHERE f.missing_since IS NOT NULL ORDER BY f.missing_since');
+    view('admin/reports', compact('overdue', 'byHolder', 'byStatus', 'byArea', 'idle', 'noLabel', 'missing') + ['title' => 'Reports']);
 }
 
 function reports_export(): void
@@ -74,5 +77,19 @@ function settings_update(): void
     }
     audit('settings.update');
     flash('success', 'Settings saved.');
+    redirect('settings');
+}
+
+function settings_test_email(): void
+{
+    $me = current_user();
+    $ok = send_mail($me['email'], 'File Tracker test email', mail_template(
+        'Email is working',
+        'This test was sent by the RLC Advocates LLP File Tracker at ' . e(fmt_datetime(date('Y-m-d H:i:s'))) . '. Invitations and password reset links will reach staff the same way.'
+    ));
+    $driver = config('mail')['driver'] ?? 'log';
+    flash($ok ? 'success' : 'error', $ok
+        ? ($driver === 'log' ? 'Test email saved to storage/mail (local mode: nothing is actually sent).' : 'Test email sent to ' . $me['email'] . '. Check your inbox and junk folder.')
+        : 'Sending failed: ' . last_mail_error());
     redirect('settings');
 }

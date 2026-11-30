@@ -4,3 +4,6 @@ storage/logs/*
 storage/*.txt
 !storage/imports/.gitkeep
 !storage/logs/.gitkeep
+storage/mail/*
+storage/*.json
+!storage/mail/.gitkeep

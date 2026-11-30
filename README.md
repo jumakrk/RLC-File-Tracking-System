@@ -43,12 +43,25 @@ PHP was chosen because it runs on any cPanel host with nothing to compile or kee
 | Role | Default access |
 |---|---|
 | Super Admin | Everything. The only role that can change roles or permissions. |
-| Admin | Everything except the roles and permissions screen. Can add people (as User), edit them, and reset passwords. Cannot change roles. |
+| Admin | Everything except the roles and permissions screen. Can invite people (they join as Read Only), edit them and email them reset links. Cannot change roles. |
 | Registrar | Open and edit files, issue and receive files, override custody, desk mode, labels, reports, Wakili import. |
 | Secretary | Scan, hand over, return, request, print labels, see movement history. |
-| User | Search, scan, hand over files they hold, return, request. |
+| Advocate | Search, scan, hand over files they hold, return, request, report missing. |
+| Holding Over | Holding-over advocates. Same access as Advocate by default, adjustable separately. |
+| Pupil | Pupils. Same access as Advocate by default, adjustable separately (e.g. remove hand-over). |
+| Read Only | View files, their whereabouts and the staff directory. Cannot scan, move, request or change anything. New people invited by an Admin start here until the Super Admin assigns their role. |
+
+The Super Admin sets anyone's role from their profile (**People**, then the edit button).
 
 The Super Admin can adjust any role at **Roles & permissions** (23 permissions across 9 groups). The Super Admin role is locked to full access. The last Super Admin cannot demote themselves.
+
+**Accounts and sign-in**
+- **Invitations, not shared passwords.** The Super Admin or an Admin adds a person (name, email, department, desk, extension; the Super Admin also picks the role). The person receives an email, clicks the link to confirm the address is theirs, and chooses their own password. Nobody else ever sees it.
+- Invitation links last 72 hours and work once. Until then the person shows under **People, Waiting to join**, with **Resend** and **Cancel**. They cannot sign in, and they are not offered in hand-over lists.
+- **Forgot password?** on the sign-in page emails a 30-minute reset link. The page gives the same answer for any email, so it cannot be used to discover who works at the firm. Admins can also email someone a reset link from their profile. Admins never see or set passwords.
+- **Super Admins live in `config/config.php`**, not in the code or the database. Listed addresses are always Super Admin: they cannot be demoted or deactivated in the app, and the role is restored automatically if anyone changes it in the database. To hand over, edit that list on the server. List at least two people.
+- **First Super Admin.** After install, open `/setup`, enter a listed email and your name, and a setup link is sent to that inbox only. Any other address gets the same on-screen message and no email. The setup page closes once a listed Super Admin has a password.
+- Only a SHA-256 hash of each emailed link is stored, so a copy of the database does not contain working links.
 
 **Other details**
 - Light and dark themes (dark uses `#0D1D1F`), remembered per user.
@@ -62,10 +75,43 @@ The Super Admin can adjust any role at **Roles & permissions** (23 permissions a
 2. **Select PHP 8.1 or newer** under *MultiPHP Manager*. Enable the `pdo_mysql`, `curl`, `zip`, `dom` and `mbstring` extensions (usually on by default).
 3. **Create a MySQL database and user** under *MySQL Databases*. Give the user all privileges on the database.
 4. **Upload** the `file-tracker` folder (zip it, upload with File Manager, then extract).
-5. **Run the installer:** open `https://files.rlcadvocates.co.ke/install.php`. Enter the database details and create the Super Admin. It writes `config/config.php` and creates the tables.
-6. **Delete `public/install.php`** from the server.
-7. **Turn on SSL** (AutoSSL). Phone cameras need HTTPS to scan in the in-app scanner.
-8. Sign in, add people under **People**, set desk locations and extensions, and review **Settings** (overdue days, locations, practice areas).
+5. **Set up Microsoft 365 email first** (next section), so you have the tenant ID, client ID and secret ready.
+6. **Run the installer:** open `https://files.rlcadvocates.co.ke/install.php`. Enter the database details, the Super Admin email(s) and the Microsoft 365 details. It writes `config/config.php`, creates the tables and takes you to `/setup`.
+7. **Activate your Super Admin account** at `/setup`: enter your listed email, open the link that arrives, choose a password.
+8. **Delete `public/install.php`** from the server.
+9. **Turn on SSL** (AutoSSL). Phone cameras need HTTPS to scan in the in-app scanner.
+10. In **Settings**, press **Send a test email to me**. Then invite people under **People**, and review overdue days, locations and practice areas.
+
+Upgrading: upload the new code over the old. Database changes apply automatically on the next page load.
+
+## Email (Microsoft 365)
+
+The tracker sends invitations and reset links from a firm mailbox, e.g. `files@rlcadvocates.co.ke`, through **Microsoft Graph**: Microsoft 365's own sending interface, authorised with an app registration in your tenant. No third-party service is involved and no mailbox password is stored.
+
+Why not the mailbox's username and password (SMTP)? Microsoft is retiring that "Basic authentication" for SMTP submission in Exchange Online. In January 2026 it extended the timeline and said the final removal date will be announced in the second half of 2027. Graph is the supported replacement, so the tracker uses it from day one.
+
+A Microsoft 365 administrator does this once:
+
+1. **Create the sending mailbox.** In the Exchange admin centre, add a **shared mailbox** `files@rlcadvocates.co.ke` (shared mailboxes need no licence).
+2. **Register the app.** In the Microsoft Entra admin centre: *App registrations, New registration*, name it `RLC File Tracker`, single tenant. Note the **Directory (tenant) ID** and **Application (client) ID**.
+3. **Create a client secret.** *Certificates & secrets, New client secret.* Copy the **value** immediately. Note its expiry date and put a renewal reminder in the calendar: when it expires, emails stop until a new secret is pasted into `config.php`.
+4. **Grant Mail.Send to that one mailbox only**, using *RBAC for Applications* in Exchange Online PowerShell. **Do not** grant Mail.Send under the app's API permissions in Entra: that would let it send as anyone in the firm. In outline:
+   ```powershell
+   Connect-ExchangeOnline
+   New-ServicePrincipal -AppId <client-id> -ObjectId <enterprise-app-object-id> -DisplayName "RLC File Tracker"
+   New-ManagementScope -Name "FileTrackerMailbox" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'files@rlcadvocates.co.ke'"
+   New-ManagementRoleAssignment -App <client-id> -Role "Application Mail.Send" -CustomResourceScope "FileTrackerMailbox"
+   Test-ServicePrincipalAuthorization -Identity <client-id> -Resource files@rlcadvocates.co.ke
+   ```
+   Check the exact syntax against Microsoft's current page, [Role Based Access Control for Applications in Exchange Online](https://learn.microsoft.com/exchange/permissions-exo/application-rbac), and run the test command before going live.
+5. **Put the values in `config/config.php`** (the installer does this):
+   ```php
+   'mail' => ['driver' => 'graph', 'from' => 'files@rlcadvocates.co.ke',
+              'graph' => ['tenant_id' => '…', 'client_id' => '…', 'client_secret' => '…']],
+   ```
+6. **Test:** *Settings, Send a test email to me.* A failure shows Microsoft's reason on screen and in the audit log.
+
+For local development, set `'driver' => 'log'`. Emails are then saved as HTML files in `storage/mail/` instead of being sent: open one in a browser and click its link.
 
 ## Wakili CMS
 

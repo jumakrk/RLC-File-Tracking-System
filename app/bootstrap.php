@@ -11,6 +11,9 @@ require APP . '/db.php';
 require APP . '/auth.php';
 require APP . '/custody.php';
 require APP . '/icons.php';
+require APP . '/migrate.php';
+require APP . '/mailer.php';
+require APP . '/tokens.php';
 
 date_default_timezone_set((string) config('timezone', 'Africa/Nairobi'));
 error_reporting(E_ALL);

@@ -8,6 +8,8 @@ if (config('db') === null) {
     exit;
 }
 
+migrate();
+
 foreach (glob(APP . '/controllers/*.php') as $c) require $c;
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -19,10 +21,16 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     foreach (require APP . '/routes.php' as [$m, $pattern, $handler, $guard]) {
         if ($m !== $method) continue;
-        $regex = '#^' . preg_replace('#\{(id)\}#', '(?P<$1>\d+)', preg_replace('#\{(token)\}#', '(?P<$1>[A-Za-z0-9_-]{16,40})', $pattern)) . '$#';
+        $regex = '#^' . strtr($pattern, [
+            '{id}'    => '(?P<id>\d+)',
+            '{token}' => '(?P<token>[A-Za-z0-9_-]{16,40})',   // QR label codes
+            '{key}'   => '(?P<key>[A-Za-z0-9_-]{40,60})',     // emailed one-time links
+        ]) . '$#';
         if (!preg_match($regex, $path, $mm)) continue;
 
-        if ($guard === 'guest') {
+        if ($guard === 'public') {
+            // Reachable signed in or out (emailed links).
+        } elseif ($guard === 'guest') {
             if (current_user()) redirect('');
         } elseif ($guard === 'auth') {
             require_login();

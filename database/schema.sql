@@ -37,7 +37,10 @@ CREATE TABLE IF NOT EXISTS users (
   department      VARCHAR(80)  NULL,
   desk_location   VARCHAR(120) NULL COMMENT 'Where to physically find this person, e.g. 5th Floor, Litigation wing',
   role_id         INT UNSIGNED NOT NULL,
-  password_hash   VARCHAR(255) NOT NULL,
+  password_hash   VARCHAR(255) NULL COMMENT 'NULL until the person accepts their invitation',
+  email_verified_at DATETIME NULL,
+  invited_by      INT UNSIGNED NULL,
+  invited_at      DATETIME NULL,
   is_active       TINYINT(1) NOT NULL DEFAULT 1,
   must_change_pw  TINYINT(1) NOT NULL DEFAULT 0,
   theme           VARCHAR(10)  NOT NULL DEFAULT 'system',
@@ -69,6 +72,9 @@ CREATE TABLE IF NOT EXISTS files (
   current_location  VARCHAR(120) NULL,
   checked_out_at    DATETIME NULL,
   due_back_at       DATETIME NULL,
+  missing_since     DATETIME NULL COMMENT 'Set when reported lost/missing',
+  missing_reported_by INT UNSIGNED NULL,
+  missing_note      VARCHAR(255) NULL,
   qr_token          CHAR(24) NOT NULL UNIQUE,
   label_printed_at  DATETIME NULL,
   is_confidential   TINYINT(1) NOT NULL DEFAULT 0,
@@ -87,6 +93,7 @@ CREATE TABLE IF NOT EXISTS files (
   KEY idx_norm (file_no_norm),
   KEY idx_holder (current_holder_id),
   KEY idx_status (status),
+  KEY idx_missing (missing_since),
   KEY idx_client (client_name(60)),
   FOREIGN KEY (current_holder_id) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (advocate_id) REFERENCES users(id) ON DELETE SET NULL
@@ -156,6 +163,18 @@ CREATE TABLE IF NOT EXISTS audit_log (
   KEY idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS user_tokens (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NOT NULL,
+  purpose     VARCHAR(20) NOT NULL COMMENT 'invite, reset, setup',
+  token_hash  CHAR(64) NOT NULL UNIQUE COMMENT 'SHA-256 of the emailed token; the token itself is never stored',
+  expires_at  DATETIME NOT NULL,
+  used_at     DATETIME NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS login_attempts (
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email       VARCHAR(160) NOT NULL,
@@ -193,7 +212,10 @@ INSERT IGNORE INTO roles (slug, name, description, rank_order) VALUES
  ('admin','Admin','Runs the system day to day. Everything except roles and permissions.',2),
  ('registrar','Registrar','Owns the file registry: opens, labels, issues and receives files.',3),
  ('secretary','Secretary','Moves files for advocates, prints labels, raises requests.',4),
- ('user','User','Advocates and staff: find, scan, request and return files.',5);
+ ('advocate','Advocate','Advocates: find, scan, hand over, request and return files.',5),
+ ('holding_over','Holding Over','Holding-over advocates: same file access as advocates by default.',6),
+ ('pupil','Pupil','Pupils: find, scan, hand over, request and return files.',7),
+ ('read_only','Read Only','Can view files and see where they are. Cannot move, request or change anything.',8);
 
 -- ---------------------------------------------------------------
 -- Seed: permissions
@@ -210,6 +232,7 @@ INSERT IGNORE INTO permissions (slug, name, group_name) VALUES
  ('custody.transfer','Hand files over to another person','Custody'),
  ('custody.return','Return files to the registry','Custody'),
  ('custody.override','Move any file regardless of who holds it','Custody'),
+ ('files.missing','Report files missing and mark them found','Custody'),
  ('custody.desk_mode','Registry desk mode (bulk check-in / issue)','Custody'),
  ('requests.create','Request a file','Requests'),
  ('requests.manage','Manage all file requests','Requests'),
@@ -234,20 +257,25 @@ SELECT r.id, p.id FROM roles r CROSS JOIN permissions p WHERE r.slug = 'admin';
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.slug IN (
  'dashboard.view','files.view','files.view_confidential','files.create','files.edit','files.status',
- 'custody.scan','custody.transfer','custody.return','custody.override','custody.desk_mode',
+ 'custody.scan','custody.transfer','custody.return','custody.override','custody.desk_mode','files.missing',
  'requests.create','requests.manage','labels.print','movements.view_all','reports.view','users.view','import.run'
 ) WHERE r.slug = 'registrar';
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.slug IN (
- 'dashboard.view','files.view','custody.scan','custody.transfer','custody.return',
+ 'dashboard.view','files.view','custody.scan','custody.transfer','custody.return','files.missing',
  'requests.create','labels.print','movements.view_all','users.view'
 ) WHERE r.slug = 'secretary';
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.slug IN (
- 'dashboard.view','files.view','custody.scan','custody.transfer','custody.return','requests.create','users.view'
-) WHERE r.slug = 'user';
+ 'dashboard.view','files.view','custody.scan','custody.transfer','custody.return','files.missing','requests.create','users.view'
+) WHERE r.slug IN ('advocate','holding_over','pupil');
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.slug IN (
+ 'dashboard.view','files.view','users.view'
+) WHERE r.slug = 'read_only';
 
 INSERT IGNORE INTO locations (name, is_registry) VALUES
  ('Main Registry', 1), ('Archive Room', 0), ('Strong Room', 0), ('Off-site Storage', 0), ('At Court', 0);
@@ -257,4 +285,5 @@ INSERT IGNORE INTO settings (skey, svalue) VALUES
  ('undo_window_minutes','5'),
  ('practice_areas','Banking and Finance\nCorporate and Commercial\nProperty and Conveyancing\nDispute Resolution\nArbitration\nSuccession and Trusts\nEstate Planning\nEmployment\nTechnology\nAviation\nIntellectual Property'),
  ('wakili_sync_enabled','0'),
+ ('schema_version','4'),
  ('wakili_last_sync',NULL);

@@ -1,7 +1,7 @@
 <?php
-$icons = ['taken' => 'check', 'returned' => 'return', 'already' => 'user', 'noop' => 'pin', 'lookup' => 'pin', 'denied' => 'lock', 'unknown' => 'alert'];
-$tone = ['taken' => 'success', 'returned' => 'success', 'already' => 'info', 'noop' => 'info', 'lookup' => 'info', 'denied' => 'error', 'unknown' => 'error'][$state] ?? 'info';
-$heading = ['taken' => 'File is now with you', 'returned' => 'Checked in', 'already' => 'Already yours', 'denied' => 'Not allowed', 'unknown' => 'Label not recognised'][$state] ?? 'Scanned';
+$icons = ['found' => 'star', 'taken' => 'check', 'returned' => 'return', 'already' => 'user', 'noop' => 'pin', 'lookup' => 'pin', 'denied' => 'lock', 'unknown' => 'alert'];
+$tone = ['found' => 'success', 'taken' => 'success', 'returned' => 'success', 'already' => 'info', 'noop' => 'info', 'lookup' => 'info', 'denied' => 'error', 'unknown' => 'error'][$state] ?? 'info';
+$heading = ['found' => 'Missing file found', 'taken' => 'File is now with you', 'returned' => 'Checked in', 'already' => 'Already yours', 'denied' => 'Not allowed', 'unknown' => 'Label not recognised'][$state] ?? 'Scanned';
 ?>
 <section class="scan-result scan-<?= e($tone) ?>">
   <div class="scan-burst"><span class="scan-icon"><?= icon($icons[$state] ?? 'check') ?></span></div>

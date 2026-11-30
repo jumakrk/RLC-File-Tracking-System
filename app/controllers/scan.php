@@ -31,26 +31,39 @@ function scan_apply(array $file, string $mode, string $method): array
         return ['state' => 'denied', 'message' => 'This is a confidential file. The registry has been notified of the scan attempt.'];
     }
 
+    // Scanning the label of a missing file is proof it has been found.
+    $wasMissing = !empty($file['missing_since']) && $mode !== 'lookup' && can('custody.scan');
+    if ($wasMissing) {
+        missing_clear($file, $method);
+        $file['missing_since'] = null;
+    }
+    $found = $wasMissing ? ' It was reported missing and is now marked as found.' : '';
+
     if ($mode === 'return') {
         if ($err = custody_denied($file, 'return')) return ['state' => 'denied', 'message' => $err];
+        if ($wasMissing && $file['current_holder_id'] === null) {
+            $mid = custody_move($file, null, 'return', $method);
+            return ['state' => 'returned', 'message' => "$label checked in to " . ($file['home_location'] ?: registry_name()) . '.' . $found, 'movement_id' => $mid, 'prev' => $prev];
+        }
         if ($file['current_holder_id'] === null) return ['state' => 'noop', 'message' => "$label is already checked in at $prev."];
         $mid = custody_move($file, null, 'return', $method);
         scan_remember($mid, (int) $file['id']);
-        return ['state' => 'returned', 'message' => "$label checked in to " . ($file['home_location'] ?: registry_name()) . '.', 'movement_id' => $mid, 'prev' => $prev];
+        return ['state' => 'returned', 'message' => "$label checked in to " . ($file['home_location'] ?: registry_name()) . '.' . $found, 'movement_id' => $mid, 'prev' => $prev];
     }
 
     if ($mode === 'lookup') {
+        if (!empty($file['missing_since'])) return ['state' => 'lookup', 'message' => "$label is reported missing. Scan it in Take or Check-in mode to mark it found."];
         return ['state' => 'lookup', 'message' => "$label is " . ($file['current_holder_id'] ? "with $prev." : "at $prev.")];
     }
 
     // take
     if ($err = custody_denied($file, 'take')) return ['state' => 'denied', 'message' => $err];
     if ((int) $file['current_holder_id'] === (int) $me['id']) {
-        return ['state' => 'already', 'message' => "You already hold $label."];
+        return ['state' => $wasMissing ? 'found' : 'already', 'message' => ($wasMissing ? "$label was reported missing and is now marked as found. It is with you." : "You already hold $label.")];
     }
     $mid = custody_move($file, (int) $me['id'], 'scan_take', $method);
     scan_remember($mid, (int) $file['id']);
-    return ['state' => 'taken', 'message' => "$label is now in your custody.", 'movement_id' => $mid, 'prev' => $prev];
+    return ['state' => $wasMissing ? 'found' : 'taken', 'message' => "$label is now in your custody." . $found, 'movement_id' => $mid, 'prev' => $prev];
 }
 
 function scan_remember(int $movementId, int $fileId): void
