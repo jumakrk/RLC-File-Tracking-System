@@ -518,6 +518,8 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 :root[data-theme="dark"] .only-dark { display: block; } :root[data-theme="dark"] .only-light { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .only-dark { display: block; } :root:not([data-theme="light"]) .only-light { display: none; } }
 
+@media (min-width: 961px) { .auth-split .only-mobile-logo { display: none !important; } }
+
 /* ---------- Motion ---------- */
 .reveal { animation: slideUp .6s var(--ease) both; animation-delay: var(--d, 0ms); }
 .reveal-row { animation: fadeIn .45s var(--ease) both; animation-delay: var(--d, 0ms); }
