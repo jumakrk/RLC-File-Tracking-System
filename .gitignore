@@ -1,0 +1,6 @@
+config/config.php
+storage/imports/*
+storage/logs/*
+storage/*.txt
+!storage/imports/.gitkeep
+!storage/logs/.gitkeep
