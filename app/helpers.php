@@ -90,6 +90,13 @@ function take_flashes(): array
     return $f;
 }
 
+/** Hands pending flash messages to app.js, which shows them as toasts. Call once per page, in the layout. */
+function flash_script(): string
+{
+    $f = array_map(fn ($m) => ['type' => in_array($m['type'], ['success', 'error', 'info', 'warning'], true) ? $m['type'] : 'info', 'msg' => (string) $m['msg']], take_flashes());
+    return '<script type="application/json" id="flash-data">' . json_encode($f, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '</script>';
+}
+
 function old(string $key, $default = '')
 {
     return $_SESSION['old'][$key] ?? $default;

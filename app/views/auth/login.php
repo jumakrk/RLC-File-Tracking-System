@@ -29,7 +29,6 @@
       <?php if ($scanPending): ?>
         <div class="auth-note"><?= icon('qr') ?><span>Sign in to finish your scan. The file moves to you straight after.</span></div>
       <?php endif; ?>
-      <?php foreach (take_flashes() as $f): ?><div class="alert alert-<?= e($f['type']) ?>"><?= e($f['msg']) ?></div><?php endforeach; ?>
 
       <form method="post" action="<?= e(url('login')) ?>" class="stack" data-login>
         <?= csrf_field() ?>

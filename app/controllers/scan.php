@@ -133,7 +133,7 @@ function scan_undo(): void
     }
     custody_move($file, $prevHolder, 'undo', 'manual', 'Undid scan #' . $m['id'], $prevLocation);
     unset($_SESSION['last_scan']);
-    if (wants_json()) json_out(['ok' => true, 'message' => 'Scan undone.']);
-    flash('success', 'Scan undone. ' . file_label($file) . ' is back where it was.');
+    if (wants_json()) json_out(['ok' => true, 'message' => 'Undone. ' . file_label($file) . ' is back where it was.']);
+    flash('success', 'Undone. ' . file_label($file) . ' is back where it was.');
     redirect('files/' . $file['id']);
 }

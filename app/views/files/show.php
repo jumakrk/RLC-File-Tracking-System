@@ -44,7 +44,7 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
     </div>
     <div class="whereabouts-actions">
       <?php if (!$mine && can('custody.scan')): ?>
-        <button class="btn btn-orange" data-action="<?= e(url('files/' . $file['id'] . '/take')) ?>" data-confirm="Take <?= e(file_label($file)) ?> into your custody?" data-reload><?= icon('handoff') ?>Take file</button>
+        <button class="btn btn-orange" data-action="<?= e(url('files/' . $file['id'] . '/take')) ?>" data-confirm="Take <?= e(file_label($file)) ?> into your custody? The current holder will be notified." data-confirm-title="Take this file" data-confirm-ok="Take file" data-reload><?= icon('handoff') ?>Take file</button>
       <?php endif; ?>
       <?php if ($canReturn): ?>
         <button class="btn btn-ghost" data-open="#dlg-return"><?= icon('return') ?>Check in</button>
@@ -116,7 +116,7 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
         <p class="muted small"><?= $file['label_printed_at'] ? 'Printed ' . e(fmt_date($file['label_printed_at'])) : 'Not printed yet' ?></p>
         <div class="btn-row">
           <?php if (can('labels.print')): ?>
-            <a class="btn btn-sm btn-primary" target="_blank" href="<?= e(url('labels/print?ids=' . $file['id'] . '&layout=spine')) ?>"><?= icon('printer') ?>Print</a>
+            <a class="btn btn-sm btn-primary" target="_blank" href="<?= e(url('labels/print?ids=' . $file['id'] . '&layout=single')) ?>"><?= icon('printer') ?>Print</a>
           <?php endif; ?>
           <button class="btn btn-sm btn-ghost" data-action="<?= e(url('files/' . $file['id'] . '/watch')) ?>" data-toggle-text="<?= $watching ? 'Watch' : 'Watching' ?>"><?= icon('star') ?><span><?= $watching ? 'Watching' : 'Watch' ?></span></button>
         </div>
@@ -127,8 +127,9 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
       <header class="card-head"><h2>Details</h2><?php if (can('files.edit')): ?><a href="<?= e(url('files/' . $file['id'] . '/edit')) ?>" class="link"><?= icon('edit') ?> Edit</a><?php endif; ?></header>
       <dl class="details">
         <dt>Client</dt><dd><?= e($file['client_name'] ?: '—') ?></dd>
-        <dt>Practice area</dt><dd><?= e($file['practice_area'] ?: '—') ?></dd>
+        <dt>Law type</dt><dd><?= e($file['practice_area'] ?: '—') ?></dd>
         <dt>Responsible advocate</dt><dd><?= e($file['advocate_name'] ?: '—') ?></dd>
+        <dt>Authorizing lawyer</dt><dd><?= e($file['authorizing_name'] ?: '—') ?></dd>
         <dt>Home location</dt><dd><?= e($file['home_location'] ?: registry_name()) ?></dd>
         <dt>Opened</dt><dd><?= e(fmt_date($file['opened_on']) ?: '—') ?></dd>
         <?php if ($file['closed_on']): ?><dt>Closed</dt><dd><?= e(fmt_date($file['closed_on'])) ?></dd><?php endif; ?>
@@ -164,10 +165,10 @@ $canReturn = $file['current_holder_id'] !== null && !custody_denied($file, 'retu
           <button class="btn btn-sm btn-danger btn-block" data-open="#dlg-missing"><?= icon('alert') ?>Report missing</button>
         <?php endif; ?>
         <?php if (can('labels.print')): ?>
-          <form method="post" action="<?= e(url('files/' . $file['id'] . '/regenerate-qr')) ?>" data-confirm="Issue a new QR code? The current printed label will stop working."><?= csrf_field() ?><button class="btn btn-sm btn-ghost btn-block"><?= icon('refresh') ?>Replace lost label</button></form>
+          <form method="post" action="<?= e(url('files/' . $file['id'] . '/regenerate-qr')) ?>" data-confirm="A new QR code will be issued and the label currently on the file will stop working. Print and stick on the new label straight away." data-confirm-title="Replace lost label" data-confirm-ok="Issue new code" data-confirm-danger><?= csrf_field() ?><button class="btn btn-sm btn-ghost btn-block"><?= icon('refresh') ?>Replace lost label</button></form>
         <?php endif; ?>
         <?php if (can('files.delete')): ?>
-          <form method="post" action="<?= e(url('files/' . $file['id'] . '/delete')) ?>" data-confirm="Delete this file record and its history permanently? This cannot be undone."><?= csrf_field() ?><button class="btn btn-sm btn-danger btn-block"><?= icon('trash') ?>Delete record</button></form>
+          <form method="post" action="<?= e(url('files/' . $file['id'] . '/delete')) ?>" data-confirm="This permanently deletes the file record and its entire movement history. It cannot be undone." data-confirm-title="Delete file record" data-confirm-ok="Delete permanently" data-confirm-danger><?= csrf_field() ?><button class="btn btn-sm btn-danger btn-block"><?= icon('trash') ?>Delete record</button></form>
         <?php endif; ?>
       </div>
     </section>

@@ -1,61 +1,94 @@
-<!doctype html>
+<?php
+// File labels in the same layout as the Wakili CMS label, with our scan-to-take QR code.
+// Layouts: 'a4' = two labels per A4 page; 'single' = one label per page (label printers).
+$single = $layout === 'single';
+?><!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <title>File labels · RLC Advocates LLP</title>
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap">
 <style>
-  @page { size: <?= $layout === 'sheet' ? 'A4' : '62mm 29mm' ?>; margin: 0; } /* A4 3 x 8 sheets (e.g. 70 x 37 mm, 24 per sheet) are edge-to-edge */
+  @page { size: <?= $single ? '180mm 100mm' : 'A4 portrait' ?>; margin: <?= $single ? '0' : '12mm 15mm' ?>; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Satoshi', Arial, sans-serif; color: #0A1628; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .toolbar { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #0D1D1F; color: #fff; font-size: 14px; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toolbar { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #0A1628; color: #fff; font-size: 14px; }
   .toolbar button { background: #FF5D00; color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
-  .sheet { display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 37mm; width: 210mm; margin: 0 auto; }
-  .spine .label { width: 62mm; height: 29mm; page-break-after: always; }
-  .label { display: grid; grid-template-columns: auto 1fr; gap: 2.5mm; align-items: center; padding: 2.5mm 3mm; overflow: hidden; position: relative; }
-  .sheet .label { width: 70mm; height: 37mm; }
-  .label .qr { width: 26mm; height: 26mm; }
-  .spine .label .qr { width: 23mm; height: 23mm; }
-  .label .qr img, .label .qr canvas { width: 100% !important; height: 100% !important; }
-  .meta { min-width: 0; display: flex; flex-direction: column; gap: 0.8mm; }
-  .no { font-weight: 700; font-size: 10.5pt; letter-spacing: -0.01em; line-height: 1.1; word-break: break-all; }
-  .vol { display: inline-block; background: #FF5D00; color: #fff; border-radius: 1mm; padding: 0 1.2mm; font-size: 7pt; margin-left: 1mm; vertical-align: middle; }
-  .title { font-size: 7pt; line-height: 1.2; max-height: 3.6em; overflow: hidden; }
-  .client { font-size: 6.5pt; color: #0047AB; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand { display: flex; align-items: center; gap: 1.2mm; font-size: 5.5pt; color: #555; margin-top: 0.5mm; }
-  .brand img { height: 3.2mm; }
-  .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 1.2mm; background: #0047AB; }
-  .conf { color: #c0392b; font-weight: 700; font-size: 6pt; }
-  @media print { .toolbar { display: none; } .sheet { margin: 0 auto; } }
-  @media screen { body { background: #e9eef3; } .sheet, .spine { background: #fff; margin: 16px auto; box-shadow: 0 6px 30px rgba(10,22,40,.12); } .sheet .label, .spine .label { outline: 1px dashed #cfd8e3; } .spine { width: 62mm; } }
+  .sheet { width: 180mm; margin: 0 auto; display: flex; flex-direction: column; gap: 12mm; }
+  .label {
+    width: 180mm; height: 100mm; padding: 5mm 6mm 4mm; position: relative; overflow: hidden;
+    border: 0.6mm solid #0047AB; border-radius: 2.5mm; break-inside: avoid; page-break-inside: avoid;
+    display: flex; flex-direction: column;
+  }
+  .label.blank { border-color: transparent; }
+  <?php if (!$single): ?>.label:nth-child(2n of .label) { break-after: page; page-break-after: always; }<?php else: ?>.label { break-after: page; page-break-after: always; margin: 0 auto; }<?php endif; ?>
+  .firm { font-size: 17pt; font-weight: 700; line-height: 1.1; }
+  .addr { font-size: 8.6pt; line-height: 1.45; margin-top: 1.4mm; }
+  .grid {
+    flex: 1; display: grid; margin-top: 4mm;
+    grid-template-columns: 33% 30% 37%; grid-template-rows: 1fr 1.25fr 1fr 1fr 1fr;
+    font-size: 9pt; line-height: 1.3;
+  }
+  .k { font-weight: 700; text-transform: uppercase; letter-spacing: .02em; align-self: start; padding-top: .6mm; }
+  .v { align-self: start; padding-top: .6mm; padding-right: 3mm; word-break: break-word; }
+  .span2 { grid-column: 2 / 4; }
+  .qr { grid-column: 3; grid-row: 1 / 3; justify-self: end; align-self: start; width: 26mm; height: 26mm; margin-top: -1mm; }
+  .qr img, .qr canvas { width: 100% !important; height: 100% !important; display: block; }
+  .client-v { grid-column: 2; grid-row: 1; }
+  .matter-v { grid-column: 2; grid-row: 2; }
+  .pair { display: flex; gap: 2mm; }
+  .pair .k { white-space: nowrap; }
+  .pair .v { padding-right: 0; }
+  .nowrap { white-space: nowrap; }
+  .vol { font-weight: 700; }
+  .conf { position: absolute; right: 6mm; top: 5mm; font-size: 7pt; font-weight: 700; color: #C8372D; letter-spacing: .05em; }
+  .hint { position: absolute; right: 6mm; bottom: 3mm; font-size: 6.5pt; color: #555; }
+  @media print { .toolbar { display: none; } body { background: #fff; } }
+  @media screen { body { background: #e9eef3; } .sheet { padding: 16px 0 40px; } .label { background: #fff; box-shadow: 0 6px 24px rgba(10,22,40,.12); } .label.blank { background: transparent; box-shadow: none; outline: 1px dashed #b8c4d2; } }
 </style>
 </head>
 <body>
 <div class="toolbar">
   <strong><?= count($files) ?> label<?= count($files) === 1 ? '' : 's' ?></strong>
-  <span>Print at 100% scale (turn off “Fit to page”).</span>
+  <span><?= $single ? 'One label per page (180 x 100 mm).' : 'Two labels per A4 page.' ?> Print at 100% scale with “Fit to page” turned off.</span>
   <button onclick="window.print()">Print</button>
 </div>
-<div class="<?= $layout ?>">
-  <?php for ($i = 0; $i < $skip; $i++): ?><div class="label"></div><?php endfor; ?>
+<div class="sheet">
+  <?php for ($i = 0; $i < $skip; $i++): ?><div class="label blank"></div><?php endfor; ?>
   <?php foreach ($files as $file): ?>
     <div class="label">
-      <span class="bar"></span>
-      <div class="qr" data-qr="<?= e(abs_url('s/' . $file['qr_token'])) ?>"></div>
-      <div class="meta">
-        <div class="no"><?= e($file['file_no']) ?><?php if ((int) $file['volume'] > 1): ?><span class="vol">VOL <?= (int) $file['volume'] ?></span><?php endif; ?></div>
-        <?php if ($file['client_name']): ?><div class="client"><?= e($file['client_name']) ?></div><?php endif; ?>
-        <div class="title"><?= e($file['title']) ?></div>
-        <?php if ($file['is_confidential']): ?><div class="conf">PRIVILEGED AND CONFIDENTIAL</div><?php endif; ?>
-        <div class="brand"><img src="<?= e(asset('img/rlc-r-monogram.png')) ?>" alt="">Scan to take custody</div>
+      <?php if ($file['is_confidential']): ?><div class="conf">PRIVILEGED AND CONFIDENTIAL</div><?php endif; ?>
+      <div class="firm">RLC Advocates LLP</div>
+      <div class="addr">
+        Blue Shield Towers, 5th Floor, Upperhill-Hospital Road, Nairobi<br>
+        P.O. Box 3748-00200, Nairobi &nbsp;·&nbsp; 0207 800800 / 0115 800800
       </div>
+      <div class="grid">
+        <div class="k">Client:</div>
+        <div class="v client-v"><?= e($file['client_name']) ?></div>
+        <div class="qr" data-qr="<?= e(abs_url('s/' . $file['qr_token'])) ?>"></div>
+
+        <div class="k">Matter:</div>
+        <div class="v matter-v"><?= e($file['title']) ?></div>
+
+        <div class="k">File:</div>
+        <div class="v"><?= e($file['file_no']) ?><?php if ((int) $file['volume'] > 1): ?> <span class="vol">(Vol <?= (int) $file['volume'] ?>)</span><?php endif; ?></div>
+        <div class="pair"><span class="k">Date opened:</span><span class="v nowrap"><?= e(fmt_date($file['opened_on'])) ?></span></div>
+
+        <div class="k">Law type:</div>
+        <div class="v span2"><?= e($file['practice_area']) ?></div>
+
+        <div class="k">Responsible lawyer:</div>
+        <div class="v"><?= e($file['advocate_name']) ?></div>
+        <div class="pair"><span class="k">Authorizing lawyer:</span><span class="v"><?= e($file['authorizing_name']) ?></span></div>
+      </div>
+      <div class="hint">Scan to take custody</div>
     </div>
   <?php endforeach; ?>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
   document.querySelectorAll('[data-qr]').forEach(function (el) {
-    new QRCode(el, { text: el.dataset.qr, width: 256, height: 256, colorDark: '#0A1628', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    new QRCode(el, { text: el.dataset.qr, width: 256, height: 256, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
   });
 </script>
 </body>

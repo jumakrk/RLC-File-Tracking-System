@@ -118,9 +118,6 @@ $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [
     </header>
 
     <main class="content" id="content">
-      <?php foreach (take_flashes() as $f): ?>
-        <div class="alert alert-<?= e($f['type']) ?>" data-autodismiss><?= e($f['msg']) ?></div>
-      <?php endforeach; ?>
       <?= $content ?>
     </main>
   </div>
@@ -141,6 +138,7 @@ $myCount = (int) val('SELECT COUNT(*) FROM files WHERE current_holder_id = ?', [
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<?= flash_script() ?>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 <?php foreach (($scripts ?? []) as $s): ?><script src="<?= e($s) ?>" defer></script><?php endforeach; ?>
 </body>

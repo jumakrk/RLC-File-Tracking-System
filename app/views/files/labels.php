@@ -15,11 +15,11 @@
     <span class="spacer"></span>
     <label>Layout
       <select name="layout">
-        <option value="sheet">A4 sheet, 24 per page (70 x 37 mm)</option>
-        <option value="spine">Label printer, one per label (62 x 29 mm)</option>
+        <option value="a4">A4 paper, 2 labels per page (180 x 100 mm)</option>
+        <option value="single">One label per page (label printer, 180 x 100 mm)</option>
       </select>
     </label>
-    <label title="Skip used labels on a part-used A4 sheet">Skip <input type="number" name="skip" min="0" max="23" value="0" class="w-xs"></label>
+    <label title="On a part-used A4 sheet, skip the top label">Skip top label <input type="number" name="skip" min="0" max="1" value="0" class="w-xs"></label>
     <input type="hidden" name="ids" value="">
     <button class="btn btn-primary" disabled data-print-btn><?= icon('printer') ?>Print selected</button>
   </div>

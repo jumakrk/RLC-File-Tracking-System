@@ -61,7 +61,7 @@ $joined = $user && $user['password_hash'];
     <header class="card-head"><h2>Sign-in</h2></header>
     <?php if ($joined): ?>
       <p class="muted small">Joined <?= e(fmt_date($user['email_verified_at'] ?? $user['created_at'])) ?><?= $user['last_login_at'] ? ' · last signed in ' . e(time_ago($user['last_login_at'])) : '' ?>. Passwords are never visible to administrators.</p>
-      <form method="post" action="<?= e(url('users/' . $user['id'] . '/send-reset')) ?>" data-confirm="Email <?= e($user['email']) ?> a link to choose a new password?"><?= csrf_field() ?><button class="btn btn-ghost"><?= icon('lock') ?>Email a password reset link</button></form>
+      <form method="post" action="<?= e(url('users/' . $user['id'] . '/send-reset')) ?>" data-confirm="Email <?= e($user['email']) ?> a link to choose a new password? Their current password keeps working until they use it." data-confirm-title="Send reset link" data-confirm-ok="Send link"><?= csrf_field() ?><button class="btn btn-ghost"><?= icon('lock') ?>Email a password reset link</button></form>
     <?php else: ?>
       <p class="muted small">Invited <?= e(time_ago($user['invited_at'] ?? $user['created_at'])) ?>, not joined yet.</p>
       <form method="post" action="<?= e(url('users/' . $user['id'] . '/invite')) ?>"><?= csrf_field() ?><button class="btn btn-ghost"><?= icon('refresh') ?>Resend invitation</button></form>

@@ -13,33 +13,107 @@
     user: '<svg class="ic ic-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   };
 
-  /* ---------- HTTP ---------- */
-  async function post(url, data = {}) {
+  /* ---------- HTTP (errors come back as { ok: false, error } and are shown as toasts) ---------- */
+  const STATUS_MESSAGES = {
+    403: 'Your role does not allow this. Ask the Super Admin if you need it.',
+    404: 'That record no longer exists.',
+    419: 'Your session expired. Reload the page and try again.',
+    429: 'Too many attempts. Wait a moment and try again.',
+    500: 'Something went wrong on the server. It has been logged.',
+  };
+  async function request(url, init) {
+    let res;
+    try {
+      res = await fetch(url, Object.assign({ headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' }, credentials: 'same-origin' }, init));
+    } catch (e) {
+      return { ok: false, error: 'Could not reach the File Tracker. Check your connection and try again.' };
+    }
+    if (res.status === 401) { location.href = BASE + '/login'; return { ok: false, error: 'Please sign in again.' }; }
+    const json = await res.json().catch(() => null);
+    if (json) return json;
+    return { ok: false, error: STATUS_MESSAGES[res.status] || ('Unexpected response from the server (' + res.status + ').') };
+  }
+  function post(url, data = {}) {
     const body = new URLSearchParams(data);
     body.set('_csrf', meta('csrf'));
-    const res = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
-    const json = await res.json().catch(() => ({ ok: false, error: 'Unexpected response from the server.' }));
-    if (res.status === 401) { location.href = BASE + '/login'; }
-    return json;
+    return request(url, { method: 'POST', body });
   }
-  async function getJSON(url) {
-    const res = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
-    return res.json();
-  }
-  window.RLC = { post, getJSON, toast, esc, BASE };
+  function getJSON(url) { return request(url, {}); }
 
   /* ---------- Toasts ---------- */
+  const TOAST_ICON = {
+    success: ICON.check,
+    error: ICON.alert,
+    warning: ICON.alert,
+    info: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  };
   function toast(msg, opts = {}) {
-    const host = $('#toasts');
-    if (!host) return alert(msg);
+    const type = opts.type || (opts.bad ? 'error' : 'success');
+    let host = $('#toasts');
+    if (!host) { host = document.createElement('div'); host.id = 'toasts'; host.className = 'toasts'; document.body.appendChild(host); }
+    while (host.children.length >= 4) host.firstElementChild.remove();
     const el = document.createElement('div');
-    el.className = 'toast' + (opts.bad ? ' bad' : '');
-    el.innerHTML = (opts.bad ? ICON.alert : ICON.check) + `<div>${esc(msg)}</div>` + (opts.action ? `<button>${esc(opts.action.label)}</button>` : '');
-    if (opts.action) el.querySelector('button').onclick = () => { opts.action.run(); dismiss(); };
+    el.className = 'toast toast-' + type;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.innerHTML = `<span class="toast-icon">${TOAST_ICON[type] || TOAST_ICON.info}</span><div class="toast-msg">${esc(msg)}</div>`
+      + (opts.action ? `<button class="toast-action">${esc(opts.action.label)}</button>` : '')
+      + '<button class="toast-close" aria-label="Dismiss">&times;</button>';
+    const dismiss = () => { if (el.classList.contains('is-leaving')) return; el.classList.add('is-leaving'); setTimeout(() => el.remove(), 300); };
+    if (opts.action) el.querySelector('.toast-action').onclick = () => { opts.action.run(); dismiss(); };
+    el.querySelector('.toast-close').onclick = dismiss;
     host.appendChild(el);
-    const dismiss = () => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 300); };
-    setTimeout(dismiss, opts.ms || 4500);
+    // Errors stay longer; hovering pauses the countdown so long messages can be read.
+    let left = opts.ms || (type === 'error' ? 8000 : type === 'warning' ? 6500 : 4500), started = Date.now(), timer = setTimeout(dismiss, left);
+    el.addEventListener('mouseenter', () => { clearTimeout(timer); left -= Date.now() - started; });
+    el.addEventListener('mouseleave', () => { started = Date.now(); timer = setTimeout(dismiss, Math.max(1500, left)); });
+    return el;
   }
+
+  /* ---------- Confirmation modal (replaces the browser's confirm()) ---------- */
+  let confirmEl;
+  function confirmDialog({ message, title = 'Please confirm', ok = 'Confirm', cancel = 'Cancel', danger = false }) {
+    if (!confirmEl) {
+      confirmEl = document.createElement('dialog');
+      confirmEl.className = 'dialog confirm-dialog';
+      confirmEl.innerHTML = '<form method="dialog" class="stack"><div class="cd-head"><span class="cd-icon"></span><h2 class="cd-title"></h2></div><p class="cd-msg muted"></p>'
+        + '<div class="btn-row end"><button value="cancel" class="btn btn-ghost cd-cancel"></button><button value="ok" class="btn cd-ok"></button></div></form>';
+      document.body.appendChild(confirmEl);
+      confirmEl.addEventListener('click', (e) => { if (e.target === confirmEl) confirmEl.close('cancel'); });
+    }
+    const d = confirmEl;
+    d.classList.toggle('is-danger', !!danger);
+    $('.cd-icon', d).innerHTML = danger ? TOAST_ICON.warning : TOAST_ICON.info;
+    $('.cd-title', d).textContent = title;
+    $('.cd-msg', d).textContent = message;
+    $('.cd-cancel', d).textContent = cancel;
+    const okBtn = $('.cd-ok', d);
+    okBtn.textContent = ok;
+    okBtn.className = 'btn cd-ok ' + (danger ? 'btn-danger-solid' : 'btn-primary');
+    d.returnValue = 'cancel';
+    return new Promise((resolve) => {
+      d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true });
+      d.showModal();
+      (danger ? $('.cd-cancel', d) : okBtn).focus();
+    });
+  }
+  const confirmFrom = (el) => confirmDialog({
+    message: el.dataset.confirm,
+    title: el.dataset.confirmTitle || 'Please confirm',
+    ok: el.dataset.confirmOk || 'Confirm',
+    cancel: el.dataset.confirmCancel || 'Cancel',
+    danger: 'confirmDanger' in el.dataset,
+  });
+
+  window.RLC = { post, getJSON, toast, confirm: confirmDialog, esc, BASE };
+
+  /* ---------- Server messages (flash) arrive as toasts ---------- */
+  try {
+    const f = $('#flash-data');
+    if (f) JSON.parse(f.textContent || '[]').forEach((m, i) => setTimeout(() => toast(m.msg, { type: m.type }), 150 + i * 120));
+  } catch (e) {}
+
+  /* ---------- Anything unexpected in the browser ---------- */
+  window.addEventListener('unhandledrejection', () => toast('Something went wrong. Please try again.', { type: 'error' }));
 
   /* ---------- Theme ---------- */
   function currentTheme() {
@@ -56,13 +130,9 @@
     };
     try { localStorage.setItem('rlcft-theme', next); } catch (e) {}
     if (meta('csrf')) post(BASE + '/profile/theme', { theme: next });
-    // Circular reveal from the toggle button, where the browser supports view transitions.
+    // Gentle cross-fade into the new theme, where the browser supports view transitions.
     if (!document.startViewTransition || reduceMotion) return apply();
-    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const root = document.documentElement;
-    root.style.setProperty('--vt-x', x + 'px');
-    root.style.setProperty('--vt-y', y + 'px');
-    root.style.setProperty('--vt-r', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
     root.classList.add('theme-vt');
     document.startViewTransition(apply).finished.finally(() => root.classList.remove('theme-vt'));
   }));
@@ -134,29 +204,48 @@
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     e.preventDefault();
-    if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
+    if (btn.classList.contains('is-busy')) return;
+    if (btn.dataset.confirm && !(await confirmFrom(btn))) return;
     btn.classList.add('is-busy');
     const res = await post(btn.dataset.action);
     btn.classList.remove('is-busy');
-    if (!res.ok) return toast(res.error || 'That did not work.', { bad: true });
+    if (!res.ok) return toast(res.error || 'That did not work.', { type: 'error' });
     if ('watching' in res) {
       const span = btn.querySelector('span');
       if (span) span.textContent = res.watching ? 'Watching' : 'Watch';
       return toast(res.watching ? 'You will be notified when this file moves.' : 'Stopped watching.');
     }
-    toast(res.message || 'Done.', res.movement_id ? { action: { label: 'Undo', run: undo } } : {});
-    setTimeout(() => location.reload(), 900);
+    // Reload to show the new state, and carry the toast (with Undo) across the reload.
+    reloadWithToast(res.message || 'Done.', 'success', !!res.movement_id);
   });
+  function reloadWithToast(msg, type, canUndo) {
+    try { sessionStorage.setItem('rlcft-toast', JSON.stringify({ msg, type, undo: canUndo })); } catch (e) { toast(msg, { type }); }
+    location.reload();
+  }
+  try {
+    const pending = JSON.parse(sessionStorage.getItem('rlcft-toast') || 'null');
+    sessionStorage.removeItem('rlcft-toast');
+    if (pending) setTimeout(() => toast(pending.msg, { type: pending.type, ms: pending.undo ? 9000 : undefined, action: pending.undo ? { label: 'Undo', run: undo } : null }), 150);
+  } catch (e) {}
   async function undo() {
     const r = await post(BASE + '/scan/undo');
-    toast(r.ok ? r.message : r.error, { bad: !r.ok });
-    if (r.ok) setTimeout(() => location.reload(), 700);
+    if (!r.ok) return toast(r.error || 'Could not undo.', { type: 'error' });
+    reloadWithToast(r.message || 'Undone.', 'info', false);
   }
 
   /* ---------- Confirm on forms ---------- */
   document.addEventListener('submit', (e) => {
     const f = e.target;
-    if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; }
+    if (f.dataset.confirm && f.dataset.confirmed !== '1') {
+      e.preventDefault();
+      const submitter = e.submitter;
+      confirmFrom(f).then((ok) => {
+        if (!ok) return;
+        f.dataset.confirmed = '1';
+        submitter && submitter.form === f ? f.requestSubmit(submitter) : f.requestSubmit();
+      });
+      return;
+    }
     const busy = e.submitter && e.submitter.dataset.busy;
     if (busy) {
       const btn = e.submitter;
@@ -312,10 +401,10 @@
       if (q.length < 2) return render(null);
       timer = setTimeout(async () => {
         const my = ++seq;
-        try {
-          const d = await getJSON(BASE + '/api/search?q=' + encodeURIComponent(q));
-          if (my === seq && d.ok) render(d, q);
-        } catch (e) { results.innerHTML = '<div class="palette-hint">Search is unavailable. Check your connection.</div>'; }
+        const d = await getJSON(BASE + '/api/search?q=' + encodeURIComponent(q));
+        if (my !== seq) return;
+        if (d.ok) render(d, q);
+        else results.innerHTML = `<div class="palette-hint">${esc(d.error || 'Search is unavailable right now.')}</div>`;
       }, 160);
     });
   }

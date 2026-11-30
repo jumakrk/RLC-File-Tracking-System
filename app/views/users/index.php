@@ -20,7 +20,7 @@
           <span class="list-side">
             <form method="post" action="<?= e(url('users/' . $p['id'] . '/invite')) ?>"><?= csrf_field() ?><button class="btn btn-sm btn-ghost"><?= icon('refresh') ?>Resend</button></form>
             <?php if (!is_config_super_admin($p['email'])): ?>
-              <form method="post" action="<?= e(url('users/' . $p['id'] . '/cancel-invite')) ?>" data-confirm="Cancel the invitation for <?= e($p['email']) ?>? Their link will stop working."><?= csrf_field() ?><button class="btn btn-sm btn-danger">Cancel</button></form>
+              <form method="post" action="<?= e(url('users/' . $p['id'] . '/cancel-invite')) ?>" data-confirm="The invitation for <?= e($p['email']) ?> will be withdrawn and their link will stop working." data-confirm-title="Cancel invitation" data-confirm-ok="Cancel invitation" data-confirm-cancel="Keep it" data-confirm-danger><?= csrf_field() ?><button class="btn btn-sm btn-danger">Cancel</button></form>
             <?php endif; ?>
           </span>
         </li>

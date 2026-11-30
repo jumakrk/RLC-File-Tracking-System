@@ -126,6 +126,7 @@ function files_payload(): array
         'practice_area'   => (string) input('practice_area', '') ?: null,
         'advocate_id'     => $advocateId,
         'advocate_name'   => $advocateName ?: null,
+        'authorizing_name'=> mb_substr((string) input('authorizing_name', ''), 0, 120) ?: null,
         'status'          => in_array($status, FILE_STATUSES, true) ? $status : 'open',
         'home_location'   => (string) input('home_location', '') ?: null,
         'is_confidential' => input('is_confidential') ? 1 : 0,
@@ -189,6 +190,8 @@ function files_delete(int $id): void
 
 function custody_respond(array $file, string $msg, ?int $movementId = null): never
 {
+    // Any custody change made from a button can be undone for a few minutes, like a scan.
+    if ($movementId) scan_remember($movementId, (int) $file['id']);
     if (wants_json()) {
         $fresh = find_file((int) $file['id']);
         json_out(['ok' => true, 'message' => $msg, 'movement_id' => $movementId, 'where' => where_is($fresh)]);

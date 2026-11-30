@@ -75,9 +75,9 @@ $chips = [
             <td data-label="Status"><?= status_badge($file['status']) ?></td>
             <td class="cell-actions">
               <?php if (can('custody.scan') && (int) $file['current_holder_id'] !== (int) current_user()['id']): ?>
-                <button class="btn btn-sm btn-ghost" data-action="<?= e(url('files/' . $file['id'] . '/take')) ?>" data-confirm="Take <?= e(file_label($file)) ?> into your custody?">Take</button>
+                <button class="btn btn-sm btn-ghost" data-action="<?= e(url('files/' . $file['id'] . '/take')) ?>" data-confirm="Take <?= e(file_label($file)) ?> into your custody? The current holder will be notified." data-confirm-title="Take this file" data-confirm-ok="Take file">Take</button>
               <?php elseif ((int) $file['current_holder_id'] === (int) current_user()['id'] && can('custody.return')): ?>
-                <button class="btn btn-sm btn-ghost" data-action="<?= e(url('files/' . $file['id'] . '/return')) ?>" data-confirm="Check <?= e(file_label($file)) ?> back in?">Return</button>
+                <button class="btn btn-sm btn-ghost" data-action="<?= e(url('files/' . $file['id'] . '/return')) ?>" data-confirm="Check <?= e(file_label($file)) ?> back in to the registry?" data-confirm-title="Return to registry" data-confirm-ok="Check in">Return</button>
               <?php endif; ?>
             </td>
           </tr>

@@ -14,17 +14,20 @@ $action = $file ? url('files/' . $file['id']) : url('files');
   <label>Matter title<input name="title" value="<?= e($v('title')) ?>" required placeholder="e.g. Nairobi CMCC No. 6145 of 2011"></label>
   <div class="grid-2">
     <label>Client<input name="client_name" value="<?= e($v('client_name')) ?>"></label>
-    <label>Practice area
-      <select name="practice_area"><option value="">—</option>
-        <?php foreach (practice_areas() as $a): ?><option <?= $v('practice_area') === $a ? 'selected' : '' ?>><?= e($a) ?></option><?php endforeach; ?>
-      </select>
+    <label>Law type <span class="muted">(practice area)</span>
+      <input name="practice_area" list="areas" value="<?= e($v('practice_area')) ?>" placeholder="e.g. Litigation - Litigation">
+      <datalist id="areas"><?php foreach (practice_areas() as $a): ?><option value="<?= e($a) ?>"><?php endforeach; ?></datalist>
     </label>
   </div>
-  <div class="grid-2">
+  <div class="grid-3">
     <label>Responsible advocate
       <select name="advocate_id"><option value="">—</option>
         <?php foreach ($advocates as $a): ?><option value="<?= (int) $a['id'] ?>" <?= (string) $v('advocate_id') === (string) $a['id'] ? 'selected' : '' ?>><?= e($a['name']) ?></option><?php endforeach; ?>
       </select>
+    </label>
+    <label>Authorizing lawyer
+      <input name="authorizing_name" list="lawyers" value="<?= e($v('authorizing_name')) ?>">
+      <datalist id="lawyers"><?php foreach ($advocates as $a): ?><option value="<?= e($a['name']) ?>"><?php endforeach; ?></datalist>
     </label>
     <label>Home location <span class="muted">(shelf or cabinet when not out)</span>
       <input name="home_location" list="locs" value="<?= e($v('home_location')) ?>">

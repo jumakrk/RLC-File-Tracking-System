@@ -532,14 +532,31 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .alert-error::before { background: var(--red); }
 .alert-info { background: var(--accent-soft); border-color: var(--line-strong); color: var(--text); }
 .alert.is-leaving { animation: fadeUp .35s var(--ease) forwards; }
-.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; flex-direction: column; gap: 10px; max-width: min(400px, calc(100vw - 40px)); }
-.toast { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--navy); color: #fff; box-shadow: var(--shadow-lg); animation: toastIn .5s var(--spring) both; font-size: .92rem; }
-:root[data-theme="dark"] .toast { background: #EEF4F5; color: #0A1628; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { background: #EEF4F5; color: #0A1628; } }
-.toast .ic { width: 20px; height: 20px; color: #3FBF86; flex: none; }
-.toast.bad .ic { color: #F07A6E; }
-.toast button { margin-left: auto; background: none; border: 0; color: var(--orange); font: 700 .85rem var(--font); cursor: pointer; }
+/* Toasts follow the theme: a surface card with a coloured edge and icon per type. */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 10px; width: min(400px, calc(100vw - 40px)); pointer-events: none; }
+.toast { --t: var(--green); --t-soft: var(--green-soft); pointer-events: auto; display: flex; gap: 12px; align-items: flex-start; padding: 12px 10px 12px 14px; border-radius: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--t); box-shadow: var(--shadow-lg); animation: toastIn .5s var(--spring) both; font-size: .9rem; line-height: 1.45; }
+.toast-success { --t: var(--green); --t-soft: var(--green-soft); }
+.toast-error { --t: var(--red); --t-soft: var(--red-soft); }
+.toast-warning { --t: var(--amber); --t-soft: var(--amber-soft); }
+.toast-info { --t: var(--accent); --t-soft: var(--accent-soft); }
+.toast-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--t-soft); color: var(--t); flex: none; }
+.toast-icon .ic { width: 16px; height: 16px; }
+.toast-error .toast-icon { animation: shake .45s .2s var(--ease); }
+.toast-msg { flex: 1; min-width: 0; padding-top: 3px; overflow-wrap: anywhere; }
+.toast-action { background: none; border: 0; color: var(--accent); font: 700 .85rem var(--font); cursor: pointer; padding: 4px 6px; border-radius: 8px; align-self: center; }
+.toast-action:hover { background: var(--accent-soft); }
+.toast-close { background: none; border: 0; color: var(--text-3); font-size: 1.3rem; line-height: 1; cursor: pointer; width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.toast-close:hover { background: var(--surface-3); color: var(--text); }
 .toast.is-leaving { animation: toastOut .3s ease-in forwards; }
+
+/* Confirmation modal */
+.confirm-dialog { width: min(440px, calc(100vw - 32px)); }
+.confirm-dialog .cd-head { display: flex; align-items: center; gap: 12px; }
+.confirm-dialog .cd-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); flex: none; }
+.confirm-dialog.is-danger .cd-icon { background: var(--red-soft); color: var(--red); animation: alarm 1.8s 1; }
+.confirm-dialog .cd-title { font-size: 1.15rem; }
+.confirm-dialog .cd-msg { font-size: .95rem; line-height: 1.55; }
+.btn-danger-solid:hover { filter: brightness(.92); }
 .dropdown { position: relative; }
 .dropdown-panel { position: absolute; right: 0; top: calc(100% + 10px); width: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; opacity: 0; transform: translateY(-8px) scale(.97); transform-origin: top right; pointer-events: none; transition: opacity .18s, transform .3s var(--spring); z-index: 50; }
 .dropdown.is-open .dropdown-panel { opacity: 1; transform: none; pointer-events: auto; }
@@ -663,11 +680,10 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 ::view-transition-old(content) { animation: vtOut .18s ease both; }
 ::view-transition-new(content) { animation: vtIn .32s var(--ease) both; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
-html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html.theme-vt::view-transition-new(root) { animation: themeReveal .6s var(--ease) both; }
-html.theme-vt::view-transition-old(content), html.theme-vt::view-transition-new(content),
-html.theme-vt::view-transition-old(sidebar), html.theme-vt::view-transition-new(sidebar),
-html.theme-vt::view-transition-old(topbar), html.theme-vt::view-transition-new(topbar) { animation: none; }
+/* Theme switch: the whole page cross-fades into the new theme as one piece. */
+html.theme-vt .sidebar, html.theme-vt .topbar, html.theme-vt .content, html.theme-vt .bottom-nav { view-transition-name: none; }
+html.theme-vt::view-transition-old(root) { animation: themeFadeOut .4s ease both; }
+html.theme-vt::view-transition-new(root) { animation: themeFadeIn .4s ease both; }
 .reveal { animation: slideUp .6s var(--ease) both; animation-delay: var(--d, 0ms); }
 .reveal-row { animation: fadeIn .45s var(--ease) both; animation-delay: var(--d, 0ms); }
 .card.reveal:hover, .card.lift:hover { box-shadow: var(--shadow-lg); }
@@ -689,6 +705,7 @@ html.theme-vt::view-transition-old(topbar), html.theme-vt::view-transition-new(t
 @keyframes alarm { 0%, 100% { box-shadow: 0 0 0 0 var(--red-soft); transform: scale(1); } 50% { box-shadow: 0 0 0 10px transparent; transform: scale(1.06); } }
 @keyframes ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(18deg); } 40% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 80% { transform: rotate(-5deg); } }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 @keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
 @keyframes ripple-ring { from { transform: scale(.7); opacity: .8; } to { transform: scale(1.4); opacity: 0; } }
 @keyframes laser { 0%, 100% { top: 8%; } 50% { top: 90%; } }
@@ -698,7 +715,8 @@ html.theme-vt::view-transition-old(topbar), html.theme-vt::view-transition-new(t
 @keyframes toastOut { to { opacity: 0; transform: translateX(30px); } }
 @keyframes vtOut { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes vtIn { from { opacity: 0; transform: translateY(10px); } }
-@keyframes themeReveal { from { clip-path: circle(0 at var(--vt-x, 90%) var(--vt-y, 5%)); } to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 90%) var(--vt-y, 5%)); } }
+@keyframes themeFadeOut { to { opacity: 0; } }
+@keyframes themeFadeIn { from { opacity: 0; } }
 /* Scene timeline (7s loop): phone moves in, laser sweeps, tick, custody chip, notification chip */
 @keyframes phoneScan { 0%, 8% { transform: translate(30px, 6%) rotate(8deg); opacity: 0; } 18% { transform: translate(-28%, 8%) rotate(-6deg); opacity: 1; } 70% { transform: translate(-28%, 8%) rotate(-6deg); opacity: 1; } 85%, 100% { transform: translate(30px, 6%) rotate(8deg); opacity: 0; } }
 @keyframes phoneLaser { 0%, 20% { top: 28%; opacity: 0; } 22% { opacity: 1; } 30% { top: 72%; } 38% { top: 28%; } 42% { top: 50%; opacity: 1; } 44%, 100% { opacity: 0; } }

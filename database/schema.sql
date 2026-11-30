@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS files (
   label_printed_at  DATETIME NULL,
   is_confidential   TINYINT(1) NOT NULL DEFAULT 0,
   assisting_name    VARCHAR(120) NULL,
+  authorizing_name  VARCHAR(120) NULL COMMENT 'Authorizing / approval partner, printed on the label',
   latest_progress   TEXT NULL COMMENT 'Most recent progress entry from Wakili',
   wakili_ref        VARCHAR(80) NULL COMMENT 'Wakili internal file_id',
   wakili_status     VARCHAR(60) NULL COMMENT 'Raw Wakili status, e.g. In Abeyance',
@@ -285,5 +286,5 @@ INSERT IGNORE INTO settings (skey, svalue) VALUES
  ('undo_window_minutes','5'),
  ('practice_areas','Banking and Finance\nCorporate and Commercial\nProperty and Conveyancing\nDispute Resolution\nArbitration\nSuccession and Trusts\nEstate Planning\nEmployment\nTechnology\nAviation\nIntellectual Property'),
  ('wakili_sync_enabled','0'),
- ('schema_version','4'),
+ ('schema_version','5'),
  ('wakili_last_sync',NULL);

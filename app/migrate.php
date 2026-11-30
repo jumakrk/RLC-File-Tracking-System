@@ -6,7 +6,7 @@ declare(strict_types=1);
  * new code is uploaded, so cPanel installs without Terminal access still upgrade.
  * Fresh installs get the latest schema from database/schema.sql and skip this.
  */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 function migrate(): void
 {
@@ -60,6 +60,11 @@ function migrate(): void
         }
         q("INSERT IGNORE INTO role_permissions (role_id, permission_id)
            SELECT r.id, p.id FROM roles r JOIN permissions p ON p.slug IN ('dashboard.view', 'files.view', 'users.view') WHERE r.slug = 'read_only'");
+    }
+
+    if ($v < 5) {
+        // v5: fields printed on the Wakili-style file label.
+        if (!column_exists('files', 'authorizing_name')) q('ALTER TABLE files ADD authorizing_name VARCHAR(120) NULL AFTER assisting_name');
     }
 
     set_setting('schema_version', (string) SCHEMA_VERSION);

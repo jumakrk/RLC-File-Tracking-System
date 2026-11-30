@@ -67,7 +67,7 @@ $max = max(1, max(array_column($series, 'n')));
               <?php if ($f['waiting']): ?><span class="badge badge-orange"><?= (int) $f['waiting'] ?> waiting</span><?php endif; ?>
               <span class="badge <?= $over ? 'badge-red' : 'badge-grey' ?>"><?= $over ? 'Overdue' : 'Due ' . e(date('j M', strtotime($f['due_back_at']))) ?></span>
               <?php if (can('custody.return')): ?>
-                <button class="icon-btn sm" title="Return to registry" data-action="<?= e(url('files/' . $f['id'] . '/return')) ?>" data-confirm="Check <?= e(file_label($f)) ?> back in to the registry?"><?= icon('return') ?></button>
+                <button class="icon-btn sm" title="Return to registry" data-action="<?= e(url('files/' . $f['id'] . '/return')) ?>" data-confirm="Check <?= e(file_label($f)) ?> back in to the registry? It will leave your custody." data-confirm-title="Return to registry" data-confirm-ok="Check in"><?= icon('return') ?></button>
               <?php endif; ?>
             </span>
           </li>

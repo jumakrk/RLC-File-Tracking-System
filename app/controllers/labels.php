@@ -26,6 +26,6 @@ function labels_print(): void
     $files = rows("SELECT f.* FROM files f WHERE f.id IN ($in) AND " . file_where_visible('f') . ' ORDER BY f.file_no, f.volume', $ids);
     q("UPDATE files SET label_printed_at = NOW() WHERE id IN ($in)", $ids);
     audit('labels.print', 'file', null, ['count' => count($files)]);
-    $layout = (string) input('layout', 'sheet'); // sheet (A4, 3 x 8) or spine (single roll labels)
-    view('files/labels_print', ['files' => $files, 'layout' => in_array($layout, ['sheet', 'spine'], true) ? $layout : 'sheet', 'skip' => max(0, min(23, (int) input('skip', 0)))], null);
+    $layout = (string) input('layout', 'a4'); // a4 (two Wakili-style labels per A4 page) or single (one per page)
+    view('files/labels_print', ['files' => $files, 'layout' => in_array($layout, ['a4', 'single'], true) ? $layout : 'a4', 'skip' => $layout === 'single' ? 0 : max(0, min(1, (int) input('skip', 0)))], null);
 }

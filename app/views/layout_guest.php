@@ -17,6 +17,7 @@
 <button class="icon-btn guest-theme" data-theme-toggle aria-label="Switch light or dark mode"><?= icon('moon', 'when-light') ?><?= icon('sun', 'when-dark') ?></button>
 <?= $content ?>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<?= flash_script() ?>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 </body>
 </html>
